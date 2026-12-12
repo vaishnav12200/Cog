@@ -1,0 +1,13 @@
+[package]
+name = "cog-mem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cog-core.workspace = true
+cog-backend.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

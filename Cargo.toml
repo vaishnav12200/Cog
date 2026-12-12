@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cog-core",
+    "crates/cog-backend",
+    "crates/cog-gateway",
+    "crates/cog-mem",
+    "crates/cog-sched",
+    "crates/cog-cli",
+    "crates/cog-bench",
+]
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.85"
+version = "0.1.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "1"
+tracing = "0.1"
+proptest = "1"
+criterion = "0.5"
+cog-core = { path = "crates/cog-core" }
+cog-backend = { path = "crates/cog-backend" }
+cog-mem = { path = "crates/cog-mem" }
+cog-sched = { path = "crates/cog-sched" }
+
+[profile.bench]
+debug = true

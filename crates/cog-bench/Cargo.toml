@@ -1,0 +1,17 @@
+[package]
+name = "cog-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+cog-core.workspace = true
+cog-backend.workspace = true
+cog-gateway = { path = "../cog-gateway" }
+cog-sched.workspace = true
+
+[[bench]]
+name = "overhead"
+harness = false

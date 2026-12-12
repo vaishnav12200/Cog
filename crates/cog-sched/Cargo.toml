@@ -1,0 +1,14 @@
+[package]
+name = "cog-sched"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cog-core.workspace = true
+cog-backend.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

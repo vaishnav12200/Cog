@@ -1,107 +1,66 @@
 # COG
 
-### An open-source, vendor-neutral isolation layer for sharing GPUs safely
+### A vendor-neutral, simulation-first foundation for safer GPU sharing
 
-COG is a runtime concept for sharing GPUs among workloads that may not trust one another. It aims to put a small, auditable control layer between tenants and GPU hardware, so workloads can use a shared accelerator without directly sharing unrestricted access to the host driver.
+COG is a Linux userspace isolation layer in development. It is designed to sit between sandboxed tenants—such as AI agents and inference jobs—and GPU drivers, mediating GPU access, tracking per-tenant memory quotas, scrubbing memory before reuse, and scheduling work in bounded slices.
 
-> **Project scope:** COG is intended to reduce the security and fairness risks of multi-tenant GPU use. Software cannot provide protections that a GPU’s hardware and firmware do not support; COG’s guarantees must be evaluated against each platform and its threat model.
+**Milestone 1 is simulation-only.** The workspace includes a mock backend and does not communicate with a physical GPU. Mock tests can validate COG's own accounting and policy logic, but they cannot establish real hardware isolation, secure erasure, or kernel preemption.
 
----
+> Software cannot create isolation that a GPU's silicon, firmware, and driver do not provide. COG's guarantees must be stated per platform and threat model.
 
-## Why COG?
+## Design goals
 
-AI agents, inference services, and customer workloads increasingly run side by side on GPU servers. Giving every workload a whole GPU can be wasteful, while ordinary containers still share the host kernel and GPU driver. Hardware partitioning can help, but available mechanisms vary by vendor and may be coarse-grained.
+- **Narrow mediation:** requests pass through an explicit, deny-by-default policy gateway.
+- **Tenant memory accounting:** enforce per-tenant allocation quotas and scrub memory before it is released for reuse.
+- **Bounded scheduling:** give active tenants round-robin opportunities with a configured maximum slice in the simulation.
+- **Vendor-neutral boundary:** keep runtime policy separate from a `GpuBackend` trait so future vendor backends can expose their differences honestly.
+- **Auditable behavior:** emit a tracing decision for each allowed or denied gateway request.
 
-A shared accelerator also raises two important questions:
+## Workspace
 
-- **Isolation:** Can one tenant access another tenant’s data or affect the host?
-- **Fairness:** Can one tenant monopolize GPU time and degrade other tenants’ service?
+| Crate | Purpose |
+| --- | --- |
+| `cog-core` | Tenant, policy, quota, request/response, and error types. |
+| `cog-backend` | `GpuBackend` trait and deterministic in-memory `MockBackend`. |
+| `cog-gateway` | Policy and request-quota checks, request dispatch, decision logs. |
+| `cog-mem` | Per-tenant memory quota, ownership accounting, scrub-before-free lifecycle. |
+| `cog-sched` | Equal-share round-robin scheduler with bounded simulated slices. |
+| `cog-cli` | Two-tenant mock scenario. |
+| `cog-bench` | Criterion gateway and scheduler benchmarks. |
 
-COG explores a common, vendor-neutral runtime layer for enforcing workload boundaries, GPU access policy, memory hygiene, and bounded scheduling.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the request path and [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) for security boundaries and limitations.
 
-## Design
+## Quick start
 
-A workload runs in a sandbox and requests GPU operations through a mediation gateway. The gateway applies policy and quotas before handing work to a vendor-specific adapter. COG also tracks tenant GPU use and aims to scrub tenant memory before it is reused.
+Run the simulation:
 
-```mermaid
-flowchart TB
-    A[Agent sandbox] --> C[COG runtime]
-    B[Inference tenant] --> C
-    D[Customer job] --> C
-    subgraph C[COG layer]
-        E[Sandbox boundary]
-        F[Mediation gateway]
-        G[Memory protection and scrubbing]
-        H[Bounded scheduler and quotas]
-        E --> F
-        F --> G
-        F --> H
-    end
-    C --> I[AMD adapter]
-    C --> J[Intel adapter]
-    C --> K[NVIDIA adapter]
-    I --> L[GPU hardware and firmware]
-    J --> L
-    K --> L
+```sh
+cargo run -p cog-cli
 ```
 
-### 1. Workload sandbox
+Run tests and benchmarks:
 
-Run each workload inside a lightweight isolation boundary, such as a microVM or a gVisor/Kata-style sandbox. Workloads should not access the host GPU driver directly; GPU operations are exposed through the COG-controlled interface.
+```sh
+cargo test --workspace
+cargo bench -p cog-bench
+```
 
-### 2. Mediation gateway
-
-Route GPU requests through a narrow interface that checks permissions and quotas. Keeping the exposed operation set small is intended to reduce the amount of driver functionality reachable by an untrusted workload and make the policy boundary easier to audit.
-
-### 3. Memory protection
-
-Give tenants separate GPU memory regions where the platform allows it, and scrub memory before reassignment. The strength of this protection depends on what the GPU, firmware, and driver actually enforce.
-
-### 4. Bounded scheduling
-
-Track GPU time per tenant and schedule work in bounded slices where possible. The goal is to limit monopolization and make fairness and latency behavior measurable, including on hardware with limited preemption support.
-
-### 5. Vendor adapters
-
-Keep policy and runtime concepts separate from vendor-specific GPU interfaces. The project is intended to explore adapters for AMD, Intel, and NVIDIA hardware, while documenting the differences and limitations of each platform rather than assuming identical guarantees.
-
-## Security goals and limitations
-
-COG is designed around three goals:
-
-1. **Data isolation:** prevent a tenant from observing another tenant’s data.
-2. **Resource fairness:** prevent a tenant from consuming unbounded GPU time at the expense of others.
-3. **Host protection:** prevent a compromised workload from reaching the host through unrestricted GPU-driver access.
-
-These are goals to validate, not blanket guarantees for every GPU. Software cannot create memory isolation, preemption, or protection boundaries that silicon and firmware do not provide. Where a platform lacks those capabilities, COG may reduce exposure but cannot eliminate the risk. The threat model and test results should state those limits explicitly.
-
-## Initial research and development plan
-
-| Stage | Focus |
-| --- | --- |
-| 1 | Review related work, including gVisor, Kata Containers, and GPU isolation research; write the threat model. |
-| 2 | Establish baseline measurements for containers, MIG, MPS, and VFIO passthrough. |
-| 3 | Prototype a sandbox and mediation gateway on one GPU platform. |
-| 4 | Add memory scrubbing and per-tenant quotas. |
-| 5 | Implement bounded scheduling and measure p99 latency under multi-tenant load. |
-| 6 | Prepare a public release, OCI/containerd integration, and a write-up of results and attacks tested. |
-
-## How success will be measured
-
-Evaluation should compare shared-GPU behavior with an unshared baseline and report:
-
-- Which known cross-tenant leakage tests are blocked, and on which hardware and software versions.
-- The effect of sharing on p99 latency under a stated workload and tenant mix.
-- Throughput overhead versus the unshared baseline.
-- Scheduling fairness and the maximum observed delay between a tenant’s GPU time slices.
-- The exact security limitations imposed by each vendor’s hardware, firmware, and driver.
-
-The acceptable throughput-overhead target should be chosen after the baseline measurements, not assumed in advance.
+The CLI prints whether a cross-tenant read and over-quota allocation were denied, plus simulated p99 latency and the maximum scheduler slice. These are model results—not hardware benchmarks or real-GPU security claims.
 
 ## Project status
 
-COG’s architecture and evaluation plan are the focus: the security model, supported platforms, and measured guarantees need to be established through implementation and testing. Claims about isolation should be tied to reproducible results on specific hardware and software configurations.
+The current milestone establishes types, a mock backend, policy gateway, memory manager, scheduler, tests, and benchmark scaffolding. Linux sandbox integration, vendor GPU backends, and real-hardware evaluation are future work. No GPU driver code is included.
 
-## Contributing
+## Security limitations
 
-Contributions are welcome in areas such as threat modeling, prior-art research, prototype implementation, platform adapters, benchmarks, and security testing. Please include the relevant hardware and software configuration with platform-specific findings so results can be interpreted and reproduced.
+The mock backend enforces ownership in its own in-memory API and retains freed regions so tests can check scrubbing before reuse. Real device memory, caches, firmware, and driver behavior are not represented. Similarly, simulated time slices bound the model only when execution yields at each slice boundary; a real GPU may not preempt an arbitrary long-running kernel. COG does not yet provide tenant authentication, sandboxing, side-channel resistance, or host protection.
+
+Do not use this milestone as a production security boundary. Read [`docs/NON_GOALS.md`](docs/NON_GOALS.md) before interpreting results.
+
+## Prior art
+
+The initial list in [`docs/PRIOR_ART.md`](docs/PRIOR_ART.md) is intentionally limited to projects identified for review. Technical comparisons and citations remain to be verified; no unsupported claims are made.
+
+## License
+
+COG is licensed under Apache-2.0. See [`LICENSE`](LICENSE).

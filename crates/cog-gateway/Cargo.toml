@@ -1,0 +1,17 @@
+[package]
+name = "cog-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cog-core.workspace = true
+cog-backend.workspace = true
+cog-mem.workspace = true
+cog-sched.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

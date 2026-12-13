@@ -22,10 +22,11 @@ thiserror = "1"
 tracing = "0.1"
 proptest = "1"
 criterion = "0.5"
-cog-core = { path = "crates/cog-core" }
-cog-backend = { path = "crates/cog-backend" }
-cog-mem = { path = "crates/cog-mem" }
-cog-sched = { path = "crates/cog-sched" }
+cog-core = { version = "0.1.0", path = "crates/cog-core" }
+cog-backend = { version = "0.1.0", path = "crates/cog-backend" }
+cog-gateway = { version = "0.1.0", path = "crates/cog-gateway" }
+cog-mem = { version = "0.1.0", path = "crates/cog-mem" }
+cog-sched = { version = "0.1.0", path = "crates/cog-sched" }
 
 [profile.bench]
 debug = true

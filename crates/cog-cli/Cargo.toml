@@ -8,5 +8,5 @@ rust-version.workspace = true
 [dependencies]
 cog-core.workspace = true
 cog-backend.workspace = true
-cog-gateway = { path = "../cog-gateway" }
+cog-gateway.workspace = true
 cog-sched.workspace = true

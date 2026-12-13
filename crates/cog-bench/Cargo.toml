@@ -9,7 +9,7 @@ rust-version.workspace = true
 criterion.workspace = true
 cog-core.workspace = true
 cog-backend.workspace = true
-cog-gateway = { path = "../cog-gateway" }
+cog-gateway.workspace = true
 cog-sched.workspace = true
 
 [[bench]]

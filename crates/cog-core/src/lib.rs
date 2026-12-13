@@ -84,10 +84,16 @@ pub struct Tenant {
 /// A request presented to the mediation gateway.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Request {
-    /// Allocate `bytes` of device memory.
-    Allocate { bytes: u64 },
+    /// Allocate device memory.
+    Allocate {
+        /// Number of bytes to allocate.
+        bytes: u64,
+    },
     /// Scrub and release an allocation owned by the caller.
-    Free { allocation: AllocationId },
+    Free {
+        /// Allocation to release.
+        allocation: AllocationId,
+    },
     /// Read a byte range from an owned allocation.
     Read {
         /// Allocation to read.
@@ -133,13 +139,22 @@ impl Request {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Response {
     /// Allocation created by an allocate request.
-    Allocated { allocation: AllocationId },
+    Allocated {
+        /// Newly created allocation handle.
+        allocation: AllocationId,
+    },
     /// Request completed without a value.
     Complete,
     /// Bytes returned by a read request.
-    Data { bytes: Vec<u8> },
+    Data {
+        /// Bytes read from the allocation.
+        bytes: Vec<u8>,
+    },
     /// Simulated execution duration charged for a launch.
-    Launched { elapsed_ns: u64 },
+    Launched {
+        /// Simulated duration in nanoseconds.
+        elapsed_ns: u64,
+    },
     /// Backend capability and accounting snapshot.
     DeviceInfo {
         /// Backend name.

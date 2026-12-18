@@ -36,7 +36,7 @@ cog-gateway -- policy + request quota + decision log
 
 Every operation represented by the typed request API is checked against an explicit operation allowlist. The gateway counts attempted requests, including denied ones. Allocation sizes and individual launch durations are checked against tenant quotas. Memory access is checked by the backend against the allocation owner; the allocation handle is not treated as authorization by itself.
 
-M1 passes a `Tenant` object directly to the gateway. That is a test seam, not tenant authentication. A future host integration must derive tenant identity and policy from trusted runtime state, not tenant-controlled request data.
+M1 passes a `Tenant` object directly to the gateway. That is a test seam, not tenant authentication. A future host integration must derive tenant identity and policy from trusted runtime state, not tenant-controlled request data. The proposed M2 identity contract is documented in [`SANDBOX_BOUNDARY.md`](SANDBOX_BOUNDARY.md); it is design-only and does not imply sandbox support exists.
 
 ## Memory lifecycle
 

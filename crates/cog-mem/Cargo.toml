@@ -11,3 +11,4 @@ cog-backend.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+cog-backend = { workspace = true, features = ["test-support"] }

@@ -47,6 +47,15 @@ pub struct BackendInfo {
 }
 
 /// Minimal GPU interface used by COG's userspace runtime.
+///
+/// Allocation errors must not leave an acquired resource behind. Successful
+/// allocation returns a fresh handle, never an alias of a live allocation.
+/// Scrub success means the clear is complete before returning. Scrub errors
+/// must retain ownership; free errors must retain a valid, owned allocation
+/// that can be scrubbed and freed again. Free success invalidates the handle.
+/// Backends unable to resolve an ambiguous device outcome must keep storage
+/// quarantined rather than report successful release. These are backend
+/// obligations, not guarantees the manager can establish for arbitrary devices.
 pub trait GpuBackend {
     /// Allocate memory for a tenant and return its opaque handle.
     fn alloc(&mut self, tenant: TenantId, bytes: u64) -> Result<AllocationId, BackendError>;
@@ -243,5 +252,40 @@ impl GpuBackend for MockBackend {
             allocated_memory_bytes: self.allocated_bytes,
             simulated_kernel_ns: self.simulated_kernel_ns,
         }
+    }
+}
+
+/// Instrumented mock backend for downstream failure and ordering tests.
+#[cfg(feature = "test-support")]
+pub mod test_support;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capacity_and_identifier_failures_preserve_live_accounting() {
+        let mut backend = MockBackend::new(8);
+        let tenant = TenantId(1);
+        backend.alloc(tenant, 1).unwrap();
+        assert_eq!(
+            backend.alloc(tenant, u64::MAX),
+            Err(BackendError::CapacityExceeded)
+        );
+        assert_eq!(backend.query().allocated_memory_bytes, 1);
+        backend.next_id = u64::MAX;
+        assert_eq!(
+            backend.alloc(tenant, 1),
+            Err(BackendError::IdentifierExhausted)
+        );
+        assert_eq!(backend.query().allocated_memory_bytes, 1);
+    }
+
+    #[test]
+    fn simulated_time_overflow_keeps_previous_counter() {
+        let mut backend = MockBackend::new(0);
+        backend.launch(TenantId(1), u64::MAX).unwrap();
+        assert!(backend.launch(TenantId(1), 1).is_err());
+        assert_eq!(backend.query().simulated_kernel_ns, u64::MAX);
     }
 }

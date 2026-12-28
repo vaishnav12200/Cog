@@ -5,24 +5,55 @@
 
 use cog_backend::{BackendError, GpuBackend};
 use cog_core::{CogError, Operation, Request, Response, Tenant, TenantId};
-use cog_mem::MemoryManager;
+use cog_mem::{CleanupReport, MemoryManager};
 use cog_sched::{Job, ScheduleReport, Scheduler, SchedulerError};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tracing::{info, warn};
+
+/// Admission ceilings for one synchronous scheduling batch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ScheduleLimits {
+    /// Maximum number of jobs collected, including zero-duration jobs.
+    pub max_jobs: usize,
+    /// Maximum total requested work per tenant in a batch, before dispatch.
+    pub max_work_ns_per_tenant: u64,
+}
+
+impl Default for ScheduleLimits {
+    fn default() -> Self {
+        Self {
+            max_jobs: 1024,
+            max_work_ns_per_tenant: u64::MAX,
+        }
+    }
+}
 
 /// Gateway that validates every request before forwarding it to memory or a backend.
 pub struct Gateway<B> {
     memory: MemoryManager<B>,
     request_counts: HashMap<TenantId, u64>,
+    schedule_limits: ScheduleLimits,
 }
 
 impl<B: GpuBackend> Gateway<B> {
     /// Create a gateway around a backend. Policies are supplied for each request's tenant.
     pub fn new(backend: B) -> Self {
+        Self::with_schedule_limits(backend, ScheduleLimits::default())
+    }
+
+    /// Create a gateway with explicit job-count and per-tenant work ceilings.
+    pub fn with_schedule_limits(backend: B, schedule_limits: ScheduleLimits) -> Self {
         Self {
             memory: MemoryManager::new(backend),
             request_counts: HashMap::new(),
+            schedule_limits,
         }
+    }
+
+    /// Permanently reject new tenant work and retry cleanup of all owned memory.
+    /// Scheduling is synchronous: no queued jobs survive a schedule call.
+    pub fn cleanup_tenant(&mut self, tenant: TenantId) -> CleanupReport {
+        self.memory.cleanup_tenant(tenant)
     }
 
     /// Validate, log, and execute a tenant request.
@@ -41,6 +72,9 @@ impl<B: GpuBackend> Gateway<B> {
     /// logged. The configured slice must fit within each tenant's per-request
     /// kernel quota. Work duration may span many slices; dispatch is bounded by
     /// `max_dispatch_slices`, and unfinished jobs are returned in the report.
+    /// Batch count and total work are also bounded by `ScheduleLimits`.
+    /// Unfinished work is discarded after reporting IDs, not retained for resume.
+    /// Admission failure dispatches no work; attempted admissions still count.
     pub fn schedule(
         &mut self,
         tenants: &[Tenant],
@@ -48,7 +82,6 @@ impl<B: GpuBackend> Gateway<B> {
         max_slice_ns: u64,
         max_dispatch_slices: usize,
     ) -> Result<ScheduleReport, CogError> {
-        let jobs: Vec<Job> = jobs.into_iter().collect();
         let decision = (|| {
             if max_slice_ns == 0 {
                 return Err(CogError::InvalidRequest(
@@ -60,7 +93,33 @@ impl<B: GpuBackend> Gateway<B> {
                     "maximum scheduler dispatch count must be non-zero".to_owned(),
                 ));
             }
-            for job in &jobs {
+            let mut tenant_ids = HashSet::new();
+            if tenants.iter().any(|tenant| !tenant_ids.insert(tenant.id)) {
+                return Err(CogError::InvalidRequest(
+                    "duplicate tenant records".to_owned(),
+                ));
+            }
+            // Collect incrementally: even an endless iterator is rejected after
+            // at most max_jobs + 1 items, before backend dispatch.
+            let mut admitted = Vec::new();
+            let mut ids = HashSet::new();
+            let mut work = HashMap::<TenantId, u64>::new();
+            for job in jobs {
+                if admitted.len() >= self.schedule_limits.max_jobs {
+                    return Err(CogError::QuotaExceeded("scheduled job count".to_owned()));
+                }
+                if !ids.insert(job.id) {
+                    return Err(CogError::InvalidRequest(
+                        "duplicate job identifier".to_owned(),
+                    ));
+                }
+                let total = work.entry(job.tenant).or_default();
+                *total = total
+                    .checked_add(job.work_ns)
+                    .filter(|value| *value <= self.schedule_limits.max_work_ns_per_tenant)
+                    .ok_or_else(|| {
+                        CogError::QuotaExceeded("scheduled work per tenant".to_owned())
+                    })?;
                 let Some(tenant) = tenants.iter().find(|tenant| tenant.id == job.tenant) else {
                     warn!(tenant_id = job.tenant.0, operation = ?Operation::Launch, decision = "deny", "GPU request decision: unknown tenant");
                     return Err(CogError::UnknownTenant(job.tenant));
@@ -76,10 +135,11 @@ impl<B: GpuBackend> Gateway<B> {
                 });
                 Self::log_decision(tenant.id, Operation::Launch, &admission);
                 admission?;
+                admitted.push(job);
             }
 
             Scheduler::new(max_slice_ns)
-                .run_with_bounded(jobs, max_dispatch_slices, |tenant, duration_ns| {
+                .run_with_bounded(admitted, max_dispatch_slices, |tenant, duration_ns| {
                     let dispatch = self.memory.launch(tenant, duration_ns).map_err(|error| {
                         BackendError::Failure(error.to_string())
                     });
@@ -96,8 +156,12 @@ impl<B: GpuBackend> Gateway<B> {
 
     fn authorize(&mut self, tenant: &Tenant, operation: Operation) -> Result<(), CogError> {
         let count = self.request_counts.entry(tenant.id).or_default();
-        *count = count.saturating_add(1);
-        if *count > tenant.quota.max_requests {
+        let next_count = count.checked_add(1);
+        *count = next_count.unwrap_or(u64::MAX);
+        if self.memory.is_closed(tenant.id) {
+            return Err(CogError::TenantClosed(tenant.id));
+        }
+        if next_count.is_none() || *count > tenant.quota.max_requests {
             Err(CogError::QuotaExceeded("request count".to_owned()))
         } else if !tenant.policy.permits(operation) {
             Err(CogError::PolicyDenied(operation))
@@ -211,6 +275,206 @@ mod tests {
                 max_kernel_ns_per_request: max_kernel_ns,
             },
         }
+    }
+
+    use cog_backend::test_support::{Call, FaultBackend};
+
+    #[test]
+    fn denied_requests_exhaust_quota_and_counter_overflow_fails_closed() {
+        let mut gateway = Gateway::new(MockBackend::new(0));
+        let mut tenant = tenant(1, 0, 1, 1);
+        tenant.policy = Policy::default();
+        assert!(matches!(
+            gateway.handle(&tenant, Request::Query),
+            Err(CogError::PolicyDenied(_))
+        ));
+        assert!(matches!(
+            gateway.handle(&tenant, Request::Query),
+            Err(CogError::QuotaExceeded(_))
+        ));
+        assert_eq!(gateway.request_count(tenant.id), 2);
+        tenant.quota.max_requests = u64::MAX;
+        tenant.policy = Policy::allow([Operation::Query]);
+        gateway.request_counts.insert(tenant.id, u64::MAX);
+        assert!(matches!(
+            gateway.handle(&tenant, Request::Query),
+            Err(CogError::QuotaExceeded(_))
+        ));
+    }
+
+    #[test]
+    fn teardown_blocks_all_requests_and_scheduling_but_allows_cleanup_retry() {
+        let (backend, control) = FaultBackend::new(16);
+        let mut gateway = Gateway::new(backend);
+        let tenant = tenant(1, 16, 100, 10);
+        gateway
+            .handle(&tenant, Request::Allocate { bytes: 8 })
+            .unwrap();
+        control.fail_next(Call::Scrub, None);
+        assert_eq!(gateway.cleanup_tenant(tenant.id).remaining_bytes, 8);
+        let before = control.events().len();
+        for request in [
+            Request::Query,
+            Request::Allocate { bytes: 1 },
+            Request::Launch { work_ns: 1 },
+        ] {
+            assert_eq!(
+                gateway.handle(&tenant, request),
+                Err(CogError::TenantClosed(tenant.id))
+            );
+        }
+        assert_eq!(
+            gateway.schedule(
+                std::slice::from_ref(&tenant),
+                [Job {
+                    id: 1,
+                    tenant: tenant.id,
+                    work_ns: 1
+                }],
+                1,
+                1
+            ),
+            Err(CogError::TenantClosed(tenant.id))
+        );
+        assert_eq!(control.events().len(), before);
+        assert_eq!(gateway.cleanup_tenant(tenant.id).remaining_bytes, 0);
+        assert_eq!(
+            gateway.handle(&tenant, Request::Query),
+            Err(CogError::TenantClosed(tenant.id))
+        );
+    }
+
+    #[test]
+    fn batch_admission_bounds_endless_input_and_per_tenant_work() {
+        let (backend, control) = FaultBackend::new(0);
+        let mut gateway = Gateway::with_schedule_limits(
+            backend,
+            ScheduleLimits {
+                max_jobs: 2,
+                max_work_ns_per_tenant: 10,
+            },
+        );
+        let tenant = tenant(1, 0, 100, 5);
+        let jobs = (0..).map(|id| Job {
+            id,
+            tenant: tenant.id,
+            work_ns: 0,
+        });
+        assert!(matches!(
+            gateway.schedule(std::slice::from_ref(&tenant), jobs, 1, 1),
+            Err(CogError::QuotaExceeded(_))
+        ));
+        assert!(control.events().is_empty());
+        for work in [6, u64::MAX] {
+            let jobs = (0..2).map(|id| Job {
+                id,
+                tenant: tenant.id,
+                work_ns: work,
+            });
+            assert!(matches!(
+                gateway.schedule(std::slice::from_ref(&tenant), jobs, 1, 1),
+                Err(CogError::QuotaExceeded(_))
+            ));
+        }
+        assert!(control.events().is_empty());
+        // The work limit applies to the batch total; the kernel quota to slices.
+        let report = gateway
+            .schedule(
+                std::slice::from_ref(&tenant),
+                [Job {
+                    id: 9,
+                    tenant: tenant.id,
+                    work_ns: 10,
+                }],
+                5,
+                1,
+            )
+            .unwrap();
+        assert_eq!(report.slices.len(), 1);
+        assert_eq!(report.unfinished_job_ids, vec![9]);
+    }
+
+    #[test]
+    fn batch_work_overflow_is_rejected_before_any_dispatch() {
+        let (backend, control) = FaultBackend::new(0);
+        let mut gateway = Gateway::new(backend);
+        let tenant = tenant(1, 0, 10, 1);
+        let jobs = [
+            Job {
+                id: 1,
+                tenant: tenant.id,
+                work_ns: u64::MAX,
+            },
+            Job {
+                id: 2,
+                tenant: tenant.id,
+                work_ns: 1,
+            },
+        ];
+        assert!(matches!(
+            gateway.schedule(&[tenant], jobs, 1, 1),
+            Err(CogError::QuotaExceeded(_))
+        ));
+        assert!(control.events().is_empty());
+    }
+
+    #[test]
+    fn invalid_batch_dispatches_nothing() {
+        let (backend, control) = FaultBackend::new(0);
+        let mut gateway = Gateway::new(backend);
+        let tenant = tenant(1, 0, 100, 10);
+        let job = Job {
+            id: 1,
+            tenant: tenant.id,
+            work_ns: 1,
+        };
+        assert!(gateway
+            .schedule(
+                std::slice::from_ref(&tenant),
+                [job.clone(), job.clone()],
+                1,
+                1
+            )
+            .is_err());
+        assert!(gateway
+            .schedule(&[tenant.clone(), tenant.clone()], [job.clone()], 1, 1)
+            .is_err());
+        assert!(gateway.schedule(&[], [job.clone()], 1, 1).is_err());
+        assert!(gateway
+            .schedule(std::slice::from_ref(&tenant), [job.clone()], 0, 1)
+            .is_err());
+        assert!(gateway
+            .schedule(std::slice::from_ref(&tenant), [job.clone()], 1, 0)
+            .is_err());
+        assert!(gateway
+            .schedule(std::slice::from_ref(&tenant), [job], 11, 1)
+            .is_err());
+        assert!(control.events().is_empty());
+    }
+
+    #[test]
+    fn backend_dispatch_failure_is_reported_and_batch_is_not_retained() {
+        let (backend, control) = FaultBackend::new(0);
+        let mut gateway = Gateway::new(backend);
+        let tenant = tenant(1, 0, 10, 10);
+        control.fail_next(Call::Launch, None);
+        assert!(matches!(
+            gateway.schedule(
+                std::slice::from_ref(&tenant),
+                [Job {
+                    id: 1,
+                    tenant: tenant.id,
+                    work_ns: 2
+                }],
+                1,
+                2
+            ),
+            Err(CogError::Backend(_))
+        ));
+        let report = gateway.schedule(&[tenant], [], 1, 1).unwrap();
+        assert!(report.slices.is_empty());
+        assert!(report.unfinished_job_ids.is_empty());
+        assert_eq!(control.events().len(), 1);
     }
 
     #[test]

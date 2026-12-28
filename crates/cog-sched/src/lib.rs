@@ -5,7 +5,7 @@
 
 use cog_backend::{BackendError, GpuBackend};
 use cog_core::TenantId;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use thiserror::Error;
 
 /// One tenant's requested simulated GPU work.
@@ -78,6 +78,9 @@ pub enum SchedulerError {
     /// A zero-length time slice cannot make progress.
     #[error("maximum slice length must be non-zero")]
     ZeroSlice,
+    /// Job identifiers must be unique within a batch.
+    #[error("duplicate job identifier {0}")]
+    DuplicateJob(u64),
     /// Simulated time accounting overflowed.
     #[error("simulated scheduler time overflow")]
     TimeOverflow,
@@ -166,7 +169,11 @@ impl Scheduler {
             return Err(SchedulerError::ZeroSlice);
         }
         let mut queues: BTreeMap<TenantId, VecDeque<PendingJob>> = BTreeMap::new();
+        let mut ids = HashSet::new();
         for job in jobs {
+            if !ids.insert(job.id) {
+                return Err(SchedulerError::DuplicateJob(job.id));
+            }
             queues.entry(job.tenant).or_default().push_back(PendingJob {
                 remaining_ns: job.work_ns,
                 job,
@@ -179,6 +186,9 @@ impl Scheduler {
         {
             let active_tenants: Vec<TenantId> = queues.keys().copied().collect();
             for tenant in active_tenants {
+                if max_dispatch_slices.is_some_and(|limit| report.slices.len() >= limit) {
+                    break;
+                }
                 let should_remove = {
                     let Some(queue) = queues.get_mut(&tenant) else {
                         continue;
@@ -188,11 +198,12 @@ impl Scheduler {
                     };
                     let duration_ns = pending.remaining_ns.min(self.max_slice_ns);
                     if duration_ns > 0 {
-                        dispatch(tenant, duration_ns)?;
-                        report.total_time_ns = report
+                        let next_time = report
                             .total_time_ns
                             .checked_add(duration_ns)
                             .ok_or(SchedulerError::TimeOverflow)?;
+                        dispatch(tenant, duration_ns)?;
+                        report.total_time_ns = next_time;
                         pending.remaining_ns -= duration_ns;
                         report.slices.push(Slice {
                             tenant,
@@ -229,6 +240,95 @@ mod tests {
     use super::*;
     use cog_backend::MockBackend;
     use proptest::prelude::*;
+
+    #[test]
+    fn dispatch_budget_is_exact_even_mid_round() {
+        for budget in 0..8 {
+            let mut backend = MockBackend::new(0);
+            let jobs = (0..3).map(|id| Job {
+                id,
+                tenant: TenantId(id),
+                work_ns: 10,
+            });
+            let report = Scheduler::new(1)
+                .run_bounded(&mut backend, jobs, budget)
+                .unwrap();
+            assert_eq!(report.slices.len(), budget);
+            assert_eq!(report.total_time_ns, budget as u64);
+            assert_eq!(report.unfinished_job_ids.len(), 3);
+        }
+    }
+
+    #[test]
+    fn duplicates_are_rejected_before_dispatch() {
+        let mut backend = MockBackend::new(0);
+        let jobs = [
+            Job {
+                id: 1,
+                tenant: TenantId(1),
+                work_ns: 1,
+            },
+            Job {
+                id: 1,
+                tenant: TenantId(2),
+                work_ns: 1,
+            },
+        ];
+        assert!(matches!(
+            Scheduler::new(1).run(&mut backend, jobs),
+            Err(SchedulerError::DuplicateJob(1))
+        ));
+        assert_eq!(backend.query().simulated_kernel_ns, 0);
+    }
+
+    #[test]
+    fn overflow_is_rejected_before_dispatching_unaccountable_work() {
+        let mut calls = 0;
+        let jobs = [
+            Job {
+                id: 1,
+                tenant: TenantId(1),
+                work_ns: u64::MAX,
+            },
+            Job {
+                id: 2,
+                tenant: TenantId(2),
+                work_ns: 1,
+            },
+        ];
+        let result = Scheduler::new(u64::MAX).run_with(jobs, |_, _| {
+            calls += 1;
+            Ok(())
+        });
+        assert!(matches!(result, Err(SchedulerError::TimeOverflow)));
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn zero_slice_and_backend_failure_stop_execution() {
+        let job = Job {
+            id: 1,
+            tenant: TenantId(1),
+            work_ns: 2,
+        };
+        let mut calls = 0;
+        assert!(matches!(
+            Scheduler::new(0).run_with([job.clone()], |_, _| {
+                calls += 1;
+                Ok(())
+            }),
+            Err(SchedulerError::ZeroSlice)
+        ));
+        assert_eq!(calls, 0);
+        assert!(matches!(
+            Scheduler::new(1).run_with([job], |_, _| {
+                calls += 1;
+                Err(BackendError::Failure("test".into()))
+            }),
+            Err(SchedulerError::Backend(_))
+        ));
+        assert_eq!(calls, 1);
+    }
 
     #[test]
     fn two_tenant_long_job_does_not_block_short_tenant_beyond_two_slices() {

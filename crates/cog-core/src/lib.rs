@@ -43,7 +43,7 @@ pub enum Operation {
 pub struct Quota {
     /// Maximum bytes allocated by one tenant at a time.
     pub max_memory_bytes: u64,
-    /// Maximum accepted requests for a tenant over this gateway's lifetime.
+    /// Maximum attempted requests for a tenant over this gateway's lifetime.
     pub max_requests: u64,
     /// Maximum duration of one launch request, in simulated nanoseconds.
     pub max_kernel_ns_per_request: u64,
@@ -174,6 +174,12 @@ pub enum CogError {
     /// Tenant is not registered with the gateway.
     #[error("unknown tenant {0:?}")]
     UnknownTenant(TenantId),
+    /// Tenant teardown has started; new work is permanently rejected.
+    #[error("tenant {0:?} is closed")]
+    TenantClosed(TenantId),
+    /// Tenant has memory awaiting successful sanitization or release.
+    #[error("tenant {0:?} has quarantined allocations")]
+    Quarantined(TenantId),
     /// Request is not explicitly permitted by policy.
     #[error("operation {0:?} is denied by policy")]
     PolicyDenied(Operation),

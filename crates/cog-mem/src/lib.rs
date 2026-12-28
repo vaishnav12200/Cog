@@ -5,13 +5,35 @@
 
 use cog_backend::{BackendError, GpuBackend};
 use cog_core::{AllocationId, CogError, TenantId};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+/// A failed cleanup attempt; the allocation remains owned and charged.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CleanupFailure {
+    /// Allocation requiring a later retry.
+    pub allocation: AllocationId,
+    /// Reason this cleanup attempt failed.
+    pub error: CogError,
+}
+
+/// Outcome of a tenant cleanup pass, including resources still held.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CleanupReport {
+    /// Number of allocations released during this pass.
+    pub released_allocations: usize,
+    /// Remaining allocations and their cleanup errors, ordered by handle.
+    pub failures: Vec<CleanupFailure>,
+    /// Bytes still charged to the tenant after this pass.
+    pub remaining_bytes: u64,
+}
 
 /// Memory manager owning all allocation calls to one backend.
 pub struct MemoryManager<B> {
     backend: B,
     allocations: HashMap<AllocationId, (TenantId, u64)>,
     usage: HashMap<TenantId, u64>,
+    quarantined: HashSet<AllocationId>,
+    closed: HashSet<TenantId>,
 }
 
 impl<B: GpuBackend> MemoryManager<B> {
@@ -21,6 +43,8 @@ impl<B: GpuBackend> MemoryManager<B> {
             backend,
             allocations: HashMap::new(),
             usage: HashMap::new(),
+            quarantined: HashSet::new(),
+            closed: HashSet::new(),
         }
     }
 
@@ -31,6 +55,7 @@ impl<B: GpuBackend> MemoryManager<B> {
         bytes: u64,
         quota_bytes: u64,
     ) -> Result<AllocationId, CogError> {
+        self.ensure_open(tenant)?;
         let used = self.usage.get(&tenant).copied().unwrap_or_default();
         let requested_total = used
             .checked_add(bytes)
@@ -41,11 +66,14 @@ impl<B: GpuBackend> MemoryManager<B> {
             )));
         }
         let allocation = self.backend.alloc(tenant, bytes).map_err(CogError::from)?;
+        // Record ownership before any fallible operation on acquired storage.
+        self.allocations.insert(allocation, (tenant, bytes));
+        self.usage.insert(tenant, requested_total);
+        self.quarantined.insert(allocation);
         self.backend
             .scrub(tenant, allocation)
             .map_err(CogError::from)?;
-        self.allocations.insert(allocation, (tenant, bytes));
-        self.usage.insert(tenant, requested_total);
+        self.quarantined.remove(&allocation);
         Ok(allocation)
     }
 
@@ -63,6 +91,7 @@ impl<B: GpuBackend> MemoryManager<B> {
         let updated = usage
             .checked_sub(bytes)
             .ok_or_else(|| CogError::Backend("memory accounting underflow".to_owned()))?;
+        self.quarantined.insert(allocation);
         self.backend
             .scrub(tenant, allocation)
             .map_err(CogError::from)?;
@@ -70,6 +99,7 @@ impl<B: GpuBackend> MemoryManager<B> {
             .free(tenant, allocation)
             .map_err(CogError::from)?;
         self.allocations.remove(&allocation);
+        self.quarantined.remove(&allocation);
         if updated == 0 {
             self.usage.remove(&tenant);
         } else {
@@ -78,7 +108,7 @@ impl<B: GpuBackend> MemoryManager<B> {
         Ok(())
     }
 
-    /// Read from an allocation; the backend enforces allocation ownership.
+    /// Read owned, active storage; the backend also enforces ownership.
     pub fn read(
         &self,
         tenant: TenantId,
@@ -86,12 +116,13 @@ impl<B: GpuBackend> MemoryManager<B> {
         offset: u64,
         len: u64,
     ) -> Result<Vec<u8>, CogError> {
+        self.ensure_access(tenant, allocation)?;
         self.backend
             .read(tenant, allocation, offset, len)
             .map_err(map_backend_error)
     }
 
-    /// Write to an allocation; the backend enforces allocation ownership.
+    /// Write owned, active storage; the backend also enforces ownership.
     pub fn write(
         &mut self,
         tenant: TenantId,
@@ -99,6 +130,7 @@ impl<B: GpuBackend> MemoryManager<B> {
         offset: u64,
         data: &[u8],
     ) -> Result<(), CogError> {
+        self.ensure_access(tenant, allocation)?;
         self.backend
             .write(tenant, allocation, offset, data)
             .map_err(map_backend_error)
@@ -111,9 +143,63 @@ impl<B: GpuBackend> MemoryManager<B> {
 
     /// Launch a bounded unit of work through the wrapped backend.
     pub fn launch(&mut self, tenant: TenantId, duration_ns: u64) -> Result<(), CogError> {
+        self.ensure_open(tenant)?;
+        if self
+            .allocations
+            .iter()
+            .any(|(id, (owner, _))| *owner == tenant && self.quarantined.contains(id))
+        {
+            return Err(CogError::Quarantined(tenant));
+        }
         self.backend
             .launch(tenant, duration_ns)
             .map_err(CogError::from)
+    }
+
+    /// Permanently close a tenant and attempt every allocation cleanup.
+    /// Failed allocations remain quarantined and charged; call again to retry.
+    pub fn cleanup_tenant(&mut self, tenant: TenantId) -> CleanupReport {
+        self.closed.insert(tenant);
+        let mut ids: Vec<_> = self
+            .allocations
+            .iter()
+            .filter_map(|(id, (owner, _))| (*owner == tenant).then_some(*id))
+            .collect();
+        ids.sort_unstable();
+        let mut report = CleanupReport::default();
+        for allocation in ids {
+            match self.free(tenant, allocation) {
+                Ok(()) => report.released_allocations += 1,
+                Err(error) => report.failures.push(CleanupFailure { allocation, error }),
+            }
+        }
+        report.remaining_bytes = self.usage(tenant);
+        report
+    }
+
+    /// Whether teardown has permanently closed this tenant.
+    pub fn is_closed(&self, tenant: TenantId) -> bool {
+        self.closed.contains(&tenant)
+    }
+
+    fn ensure_open(&self, tenant: TenantId) -> Result<(), CogError> {
+        if self.is_closed(tenant) {
+            Err(CogError::TenantClosed(tenant))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn ensure_access(&self, tenant: TenantId, allocation: AllocationId) -> Result<(), CogError> {
+        self.ensure_open(tenant)?;
+        match self.allocations.get(&allocation) {
+            Some((owner, _)) if *owner == tenant => {}
+            _ => return Err(CogError::AllocationAccessDenied),
+        }
+        if self.quarantined.contains(&allocation) {
+            return Err(CogError::Quarantined(tenant));
+        }
+        Ok(())
     }
 
     /// Query the wrapped backend's capabilities and counters.
@@ -166,6 +252,185 @@ mod tests {
             memory.read(second_tenant, fresh, 0, 16).unwrap(),
             vec![0; 16]
         );
+    }
+
+    use cog_backend::test_support::{Call, FaultBackend};
+
+    #[test]
+    fn allocation_failure_has_no_charge_but_scrub_failure_is_quarantined() {
+        let (backend, control) = FaultBackend::new(32);
+        let mut memory = MemoryManager::new(backend);
+        let tenant = TenantId(1);
+        control.fail_next(Call::Allocate, None);
+        assert!(memory.allocate(tenant, 8, 8).is_err());
+        assert_eq!(memory.usage(tenant), 0);
+        control.fail_next(Call::Scrub, None);
+        assert!(memory.allocate(tenant, 8, 8).is_err());
+        assert_eq!(memory.usage(tenant), 8);
+        assert_eq!(memory.query().allocated_memory_bytes, 8);
+        let id = AllocationId(1);
+        let before = control.events().len();
+        assert_eq!(
+            memory.read(tenant, id, 0, 8),
+            Err(CogError::Quarantined(tenant))
+        );
+        assert_eq!(
+            memory.write(tenant, id, 0, &[1]),
+            Err(CogError::Quarantined(tenant))
+        );
+        assert_eq!(memory.launch(tenant, 1), Err(CogError::Quarantined(tenant)));
+        assert!(memory.allocate(tenant, 1, 8).is_err());
+        assert_eq!(control.events().len(), before);
+        assert_eq!(memory.cleanup_tenant(tenant).released_allocations, 1);
+        assert_eq!(memory.query().allocated_memory_bytes, 0);
+    }
+
+    #[test]
+    fn cleanup_continues_after_scrub_and_free_failures_then_retries() {
+        let (backend, control) = FaultBackend::new(64);
+        let mut memory = MemoryManager::new(backend);
+        let tenant = TenantId(1);
+        let ids: Vec<_> = (0..3)
+            .map(|_| memory.allocate(tenant, 8, 64).unwrap())
+            .collect();
+        let other = memory.allocate(TenantId(2), 8, 64).unwrap();
+        control.fail_next(Call::Scrub, Some(ids[0]));
+        control.fail_next(Call::Free, Some(ids[1]));
+        let start = control.events().len();
+        let report = memory.cleanup_tenant(tenant);
+        assert_eq!(report.released_allocations, 1);
+        assert_eq!(report.remaining_bytes, 16);
+        assert_eq!(
+            report
+                .failures
+                .iter()
+                .map(|f| f.allocation)
+                .collect::<Vec<_>>(),
+            ids[..2]
+        );
+        assert!(control.events()[start..]
+            .iter()
+            .all(|e| !(e.operation == Call::Free && e.allocation == Some(ids[0]))));
+        assert_eq!(memory.read(TenantId(2), other, 0, 8).unwrap(), vec![0; 8]);
+        assert_eq!(
+            memory.allocate(tenant, 1, 64),
+            Err(CogError::TenantClosed(tenant))
+        );
+        assert_eq!(
+            memory.launch(tenant, 1),
+            Err(CogError::TenantClosed(tenant))
+        );
+        let retry = memory.cleanup_tenant(tenant);
+        assert_eq!(retry.released_allocations, 2);
+        assert_eq!(retry.remaining_bytes, 0);
+        assert!(retry.failures.is_empty());
+        assert_eq!(memory.cleanup_tenant(tenant), CleanupReport::default());
+    }
+
+    #[test]
+    fn free_scrubs_before_release_and_failed_free_blocks_access() {
+        let (backend, control) = FaultBackend::new(8);
+        let mut memory = MemoryManager::new(backend);
+        let tenant = TenantId(1);
+        let id = memory.allocate(tenant, 8, 8).unwrap();
+        memory.write(tenant, id, 0, &[5; 8]).unwrap();
+        control.fail_next(Call::Free, Some(id));
+        assert!(memory.free(tenant, id).is_err());
+        assert_eq!(memory.usage(tenant), 8);
+        assert_eq!(
+            memory.read(tenant, id, 0, 8),
+            Err(CogError::Quarantined(tenant))
+        );
+        assert_eq!(memory.launch(tenant, 1), Err(CogError::Quarantined(tenant)));
+        let start = control.events().len();
+        memory.free(tenant, id).unwrap();
+        assert_eq!(
+            control.events()[start..]
+                .iter()
+                .map(|e| e.operation)
+                .collect::<Vec<_>>(),
+            vec![Call::Scrub, Call::Free]
+        );
+        assert_eq!(memory.usage(tenant), 0);
+    }
+
+    #[test]
+    fn failed_free_scrub_never_releases_storage_and_quarantines_access() {
+        let (backend, control) = FaultBackend::new(8);
+        let mut memory = MemoryManager::new(backend);
+        let tenant = TenantId(1);
+        let id = memory.allocate(tenant, 8, 8).unwrap();
+        control.fail_next(Call::Scrub, Some(id));
+        assert!(memory.free(tenant, id).is_err());
+        assert!(control.events().iter().all(|e| e.operation != Call::Free));
+        assert_eq!(memory.usage(tenant), 8);
+        assert_eq!(
+            memory.read(tenant, id, 0, 1),
+            Err(CogError::Quarantined(tenant))
+        );
+        assert_eq!(
+            memory.write(tenant, id, 0, &[1]),
+            Err(CogError::Quarantined(tenant))
+        );
+        memory.free(tenant, id).unwrap();
+        assert_eq!(memory.usage(tenant), 0);
+    }
+
+    #[test]
+    fn foreign_stale_and_out_of_range_access_is_denied() {
+        let mut memory = MemoryManager::new(MockBackend::new(16));
+        let owner = TenantId(1);
+        let foreign = TenantId(2);
+        let id = memory.allocate(owner, 8, 8).unwrap();
+        assert_eq!(
+            memory.write(foreign, id, 0, &[1]),
+            Err(CogError::AllocationAccessDenied)
+        );
+        assert_eq!(
+            memory.free(foreign, id),
+            Err(CogError::AllocationAccessDenied)
+        );
+        for (offset, len) in [(9, 0), (7, 2), (u64::MAX, 2), (0, u64::MAX)] {
+            assert!(memory.read(owner, id, offset, len).is_err());
+        }
+        assert!(memory.write(owner, id, u64::MAX, &[1, 2]).is_err());
+        memory.free(owner, id).unwrap();
+        let fresh = memory.allocate(owner, 8, 8).unwrap();
+        assert_ne!(id, fresh);
+        assert_eq!(
+            memory.read(owner, id, 0, 1),
+            Err(CogError::AllocationAccessDenied)
+        );
+        assert_eq!(
+            memory.free(owner, id),
+            Err(CogError::AllocationAccessDenied)
+        );
+    }
+
+    #[test]
+    fn memory_arithmetic_overflow_is_rejected_before_backend_call() {
+        let (backend, control) = FaultBackend::new(8);
+        let mut memory = MemoryManager::new(backend);
+        let tenant = TenantId(1);
+        memory.allocate(tenant, 1, u64::MAX).unwrap();
+        let start = control.events().len();
+        assert!(matches!(
+            memory.allocate(tenant, u64::MAX, u64::MAX),
+            Err(CogError::QuotaExceeded(_))
+        ));
+        assert_eq!(control.events().len(), start);
+        assert_eq!(memory.usage(tenant), 1);
+    }
+
+    #[test]
+    fn launch_failure_does_not_charge_backend_time() {
+        let (backend, control) = FaultBackend::new(0);
+        let mut memory = MemoryManager::new(backend);
+        control.fail_next(Call::Launch, None);
+        assert!(memory.launch(TenantId(1), 10).is_err());
+        assert_eq!(memory.query().simulated_kernel_ns, 0);
+        memory.launch(TenantId(1), 10).unwrap();
+        assert_eq!(memory.query().simulated_kernel_ns, 10);
     }
 
     proptest! {

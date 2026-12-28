@@ -49,6 +49,8 @@ The CLI prints whether a cross-tenant read and over-quota allocation were denied
 
 ## Project status
 
+See the [beta roadmap](docs/BETA_ROADMAP.md) for the staged plan, acceptance gates, and immediate implementation queue.
+
 The current milestone establishes types, a mock backend, policy gateway, memory manager, scheduler, tests, and benchmark scaffolding. Linux sandbox integration, vendor GPU backends, and real-hardware evaluation are future work. No GPU driver code is included.
 
 ## Security limitations

@@ -8,3 +8,6 @@ rust-version.workspace = true
 [dependencies]
 cog-core.workspace = true
 thiserror.workspace = true
+
+[features]
+test-support = []

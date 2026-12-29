@@ -1,11 +1,11 @@
 # Local service protocol, version 1
 
-Status: first Stage 1 implementation, 29 December 2026. `cog-service` provides a session registry, bounded Unix-stream transport, sequential client library, and executable two-process mock demo. It does not yet provide Linux sandbox isolation, a configurable production daemon, or installed audit-log collection. Stage 1 remains in progress.
+Status: Stage 1 service alpha validated on the configuration recorded in [STAGE_VALIDATION.md](STAGE_VALIDATION.md), 29 December 2026. `cog-service` provides a session registry, bounded Unix-stream transport, sequential client library, configured sandboxed supervisor, and JSON audit collection. This remains a mock service alpha.
 
 ## Run and validate
 
 ```sh
-cargo run -p cog-service
+cargo run -p cog-service -- --config config/mock-service.json
 cargo test --workspace
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 ```
@@ -16,7 +16,7 @@ The demo supervises two copies of itself, each with its own host-assigned tenant
 
 Only trusted host code calls `Service::register(Tenant)`. Registration creates a dedicated Unix socket pair and records the tenant with the server endpoint. There is no public listening socket, tenant login message, or wire session selector. Session IDs are host-side registry keys, not authentication tokens exposed to clients.
 
-The supervisor converts the client endpoint into owned descriptors for child stdin and stdout. All other socket descriptors created by Rust's UnixStream API retain close-on-exec behavior. Child stdout is exclusively protocol traffic; stderr is diagnostic output. Workloads must not inherit other tenants' endpoints. Possession of an endpoint grants access to its assigned session, so a sandbox is still required to prevent same-user process inspection or descriptor theft. This demo does not isolate filesystem, devices, environment, or processes.
+The supervisor converts the client endpoint into owned descriptors for child stdin and stdout. All other socket descriptors created by Rust's UnixStream API retain close-on-exec behavior. Child stdout is exclusively protocol traffic. Child stderr is discarded so workloads cannot inject records into the trusted host audit stream. Workloads must not inherit other tenants' endpoints. Possession of an endpoint grants access to its assigned session, so a sandbox is still required to prevent same-user process inspection or descriptor theft. The supervisor always applies the bubblewrap profile below and fails if sandbox startup fails. There is no automatic unsandboxed fallback.
 
 ## Framing and schema
 
@@ -57,12 +57,18 @@ A newly registered session is Active. Only one worker may serve it. EOF, expiry,
 
 Cleanup permanently closes the tenant, attempts every allocation, and returns the Stage 0 cleanup report. Failed allocations remain quarantined and charged. Host code may call revoke again to retry failed cleanup even for a disconnected session. A Closed or Revoked session cannot be served again. Expiry is enforced by a running worker's IO deadlines and dispatch checks; there is no independent timer for registered sessions that have never been served, so the supervisor must start or revoke every registered session.
 
-## Remaining Stage 1 work
+## Validated sandbox and host operation
 
-- Install structured audit collection with session, tenant, sequence, decision, duration, and error category. Gateway tracing events exist, but the demo does not install a subscriber.
-- Add trusted configuration loading and explicit daemon shutdown/recovery behavior.
-- Apply and document a Linux sandbox configuration; verify direct GPU-device denial and inability to access another process's endpoints/data from inside that sandbox.
-- Extend process tests to hostile child workloads, floods, partial frames, and disconnects during work. Current hostile frame tests use socket peers in the test process; only the successful two-client demonstration uses child processes.
-- Validate descriptor inheritance and cleanup failures through the service boundary, including repeated cleanup attempts.
+The executable uses `/usr/bin/bwrap` with new user, mount, PID, network, IPC, UTS, and cgroup namespaces (`--unshare-all`), a new session, `--die-with-parent`, and all capabilities dropped. It constructs an otherwise empty filesystem with read-only `/usr`, library symlinks, a private `/proc`, synthetic `/dev`, private tmpfs `/tmp`, and the selected client binary mounted read-only at `/cog-client`. The host home, configuration, temporary files, GPU nodes, and sibling sandbox filesystems are not mounted. Environment variables are cleared. `/usr` is part of the trusted runtime image and must not contain tenant secrets.
 
-The acceptance checks in SANDBOX_BOUNDARY.md are not all satisfied yet. There is still no physical GPU integration or general host-protection guarantee.
+Every child probes that common GPU paths cannot be opened, only its own socket descriptors survive exec, and host/sibling process listings are absent from its private PID namespace. Integration tests also create a host-only temporary file and require that sandboxed children cannot open it. These checks validate this mount/process configuration; the test host has not established hardware GPU isolation or driver security. No GPU driver is used by the mock.
+
+The host configuration file is limited to 64 KiB and 16 unique tenants, at most 64 MiB mock capacity, 100,000 request attempts per tenant, 30-second frame deadlines, and five-minute lifetimes. See `config/mock-service.json` for the schema. A trusted administrator supplies the path with `--config`; clients cannot replace host configuration through the wire. The default executable runs the same sample two-tenant configuration.
+
+`Service::shutdown` atomically disables registrations and revokes all sessions before attempting cleanup. It returns each cleanup report, including failures; repeat to retry. The executable calls it on normal completion and on spawning, child execution, or worker errors, terminates surviving children, and waits for workers. A supervisor deadline bounds client execution. An abrupt host process termination does not persist or replay sessions: a new mock process starts empty, with new socket capabilities. `--die-with-parent` terminates sandbox workloads when the supervisor dies. Graceful OS-signal handling is not implemented; the mock's host memory is reclaimed by process exit, and real-device restart/recovery remains Stage 2 work.
+
+The host installs a tracing subscriber that emits JSON records on stderr. Service decisions contain session, tenant, sequence, operation, allow/deny decision, error category, and duration. Transport/protocol closure and cleanup records are also emitted. Buffer contents and client-controlled diagnostic strings are not logged. Log retention, shipping, and protection from a hostile host remain deployment responsibilities.
+
+Run `scripts/validate-stages.sh` on a Linux host with bubblewrap, user namespaces, a Rust toolchain, cached dependencies, and cargo-deny. The script fails on missing sandbox support, failing tests, or dependency-policy failures. It uses offline advisory data; CI runs the normal dependency-policy check. The boundary tests include sandboxed tampering, quota floods, partial frames, disconnect cleanup, unknown/revoked/expired sessions, replay rejection, service cleanup failure/retry, and descriptor/process visibility probes. There are no skipped sandbox tests.
+
+The service alpha supports only promptly returning mock backend operations. Real GPU access, secure erasure, hardware preemption, arbitrary workload hosting, operational fleet management, and platform-wide sandbox guarantees remain outside Stage 1.

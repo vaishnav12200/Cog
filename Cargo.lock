@@ -231,6 +231,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cog-nvidia"
+version = "0.1.0"
+dependencies = [
+ "cog-backend",
+ "cog-core",
+ "cog-mem",
+]
+
+[[package]]
 name = "cog-sched"
 version = "0.1.0"
 dependencies = [
@@ -250,6 +259,8 @@ dependencies = [
  "cog-mem",
  "serde",
  "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

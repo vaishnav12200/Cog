@@ -24,7 +24,7 @@ These are planning ranges for a developer familiar with Rust and Linux, with a G
 
 ## Stage 0: make the simulation a dependable baseline
 
-Implementation status: complete in the working tree. Exact dispatch budgets, quarantine and accounting, retryable tenant teardown, bounded batch admission, duplicate rejection, and failure/regression coverage are implemented. Teardown closes the tenant permanently; synchronous scheduling retains no jobs between calls, so no persistent queue cancellation is needed. See `ARCHITECTURE.md` for the resulting contracts.
+Implementation status: complete; revalidated on 29 December 2026. Exact dispatch budgets, quarantine and accounting, retryable tenant teardown, bounded batch admission, duplicate rejection, and failure/regression coverage are implemented. Teardown closes the tenant permanently; synchronous scheduling retains no jobs between calls, so no persistent queue cancellation is needed. See `ARCHITECTURE.md` for the resulting contracts.
 
 Validation on 28 December 2026: 28 workspace tests passed; `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings`, and the mock CLI passed. Dependency policy passed using `CARGO_HOME="$PWD/target/cargo-deny-home" target/cargo-deny-root/bin/cargo-deny --offline check`; it reported a duplicate-version warning for `syn`. The advisory check used cached data and does not establish coverage of newly published advisories. No external dependencies were added.
 
@@ -38,7 +38,7 @@ Exit: existing tests plus these regressions pass; failure paths preserve ownersh
 
 ## Stage 1: trusted service boundary
 
-Implementation status: started on 29 December 2026. `cog-service` now includes a host-bound session registry, strict versioned framing, IO/session limits, client library, revoke/disconnect cleanup, and two-child-process mock demo. The initial workspace suite has 33 passing tests. See [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md) for the contract and remaining work. Sandbox/device denial and installed audit collection remain required before declaring this stage complete.
+Implementation status: complete for the tested Linux mock service alpha on 29 December 2026. The configured supervisor uses bubblewrap isolation, strict versioned IPC, trusted sessions, bounded dispatch, JSON audit collection, and retryable shutdown cleanup. All 39 workspace tests and the configured two-client sandbox demo pass. See [STAGE_VALIDATION.md](STAGE_VALIDATION.md) for acceptance evidence and platform limits, and [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md) for the implemented contract.
 
 Build a small host daemon and client library around the current gateway. Keep policy and quota configuration in the trusted daemon.
 
@@ -53,6 +53,8 @@ Build a small host daemon and client library around the current gateway. Keep po
 Exit: a scripted two-client mock demonstration passes all identity checks in `SANDBOX_BOUNDARY.md`, including teardown. Publish the tested host and sandbox configuration. This validates that configuration, not a general sandbox guarantee.
 
 ## Stage 2: one real GPU backend
+
+Implementation status: started on 29 December 2026. Host inventory identified an RTX 3050 with NVIDIA driver 620.85.02. The opt-in `cog-nvidia` backend passed fixed-compute hardware smoke checks. See [the platform matrix and remaining exit requirements](hardware/NVIDIA_RTX3050.md). The CUDA operation is not yet exposed through the gateway/service; Stage 2 is not complete.
 
 First inventory the GPU host available to the team. Record device model, driver, firmware where available, kernel, runtime, and required privileges. Select the initial backend based on that available test platform; a vendor decision is not a prerequisite for Stage 0.
 

@@ -2,6 +2,9 @@
 //! Initial local service boundary. Connections are capabilities assigned by a
 //! trusted supervisor, never authenticated by tenant-supplied identifiers.
 
+pub mod audit;
+pub mod config;
+
 use cog_backend::GpuBackend;
 use cog_core::{CogError, Request, Response, Tenant};
 use cog_gateway::Gateway;
@@ -154,6 +157,7 @@ struct Inner<B> {
     gateway: Gateway<B>,
     sessions: BTreeMap<u64, Session>,
     limits: Limits,
+    accepting: bool,
 }
 
 /// One bounded dispatcher shared by all session workers. No userspace work queue.
@@ -178,14 +182,45 @@ impl<B: GpuBackend> Service<B> {
             gateway: Gateway::new(backend),
             sessions: BTreeMap::new(),
             limits,
+            accepting: true,
         }))))
+    }
+
+    /// Stop registration, revoke every session, and return every cleanup result.
+    /// Safe to repeat to retry quarantined resources. No restart replays work.
+    pub fn shutdown(&self) -> io::Result<Vec<(u64, CleanupReport)>> {
+        let mut inner = self.0.lock().map_err(|_| invalid())?;
+        inner.accepting = false;
+        let targets: Vec<_> = inner
+            .sessions
+            .iter_mut()
+            .map(|(id, session)| {
+                session.state = SessionState::Revoked;
+                let _ = session.shutdown.shutdown(Shutdown::Both);
+                (*id, session.tenant.id)
+            })
+            .collect();
+        let mut reports = Vec::new();
+        for (id, tenant) in targets {
+            let report = inner.gateway.cleanup_tenant(tenant);
+            tracing::info!(
+                session = id,
+                tenant = tenant.0,
+                remaining_bytes = report.remaining_bytes,
+                failed_allocations = report.failures.len(),
+                "shutdown cleanup"
+            );
+            reports.push((id, report));
+        }
+        Ok(reports)
     }
 
     /// Bind a dedicated socket to a host-owned tenant. The returned client end
     /// must be passed only to that workload. There is no public listening socket.
     pub fn register(&self, tenant: Tenant) -> io::Result<(u64, UnixStream)> {
         let mut inner = self.0.lock().map_err(|_| invalid())?;
-        if inner.sessions.len() >= inner.limits.max_sessions
+        if !inner.accepting
+            || inner.sessions.len() >= inner.limits.max_sessions
             || inner.sessions.values().any(|s| s.tenant.id == tenant.id)
         {
             return Err(io::Error::new(
@@ -229,21 +264,30 @@ impl<B: GpuBackend> Service<B> {
         session.state = SessionState::Revoked;
         let _ = session.shutdown.shutdown(Shutdown::Both);
         let tenant = session.tenant.id;
-        Ok(inner.gateway.cleanup_tenant(tenant))
+        let report = inner.gateway.cleanup_tenant(tenant);
+        tracing::info!(
+            session = id,
+            tenant = tenant.0,
+            remaining_bytes = report.remaining_bytes,
+            failed_allocations = report.failures.len(),
+            "session revoked and cleaned"
+        );
+        Ok(report)
     }
 
     /// Serve a host-selected session until EOF, timeout, revocation or malformed
     /// input. Call once per session; workers never accept IDs from payloads.
     pub fn serve(&self, id: u64) -> io::Result<CleanupReport> {
-        let (mut stream, expires, timeout) = {
+        let (mut stream, expires, timeout, tenant_id) = {
             let mut inner = self.0.lock().map_err(|_| invalid())?;
             let timeout = inner.limits.frame_timeout;
             let session = inner.sessions.get_mut(&id).ok_or_else(invalid)?;
             if session.state != SessionState::Active || session.worker_started {
                 return Err(invalid());
             }
+            let stream = session.shutdown.try_clone()?;
             session.worker_started = true;
-            (session.shutdown.try_clone()?, session.expires, timeout)
+            (stream, session.expires, timeout, session.tenant.id.0)
         };
         let mut sequence = 0u64;
         while let Some(deadline) = Instant::now().checked_add(timeout) {
@@ -253,13 +297,34 @@ impl<B: GpuBackend> Service<B> {
                 deadline,
             }) {
                 Ok(value) => value,
-                Err(_) => break,
+                Err(error) => {
+                    tracing::warn!(session = id, tenant = tenant_id, sequence, error_category = "transport_or_protocol", kind = ?error.kind(), "session input closed");
+                    break;
+                }
             };
             if command.version != VERSION || sequence.checked_add(1) != Some(command.sequence) {
+                tracing::warn!(
+                    session = id,
+                    tenant = tenant_id,
+                    sequence = command.sequence,
+                    decision = "deny",
+                    error_category = "protocol",
+                    "version or sequence rejected"
+                );
                 break;
             }
             sequence = command.sequence;
+            let started = Instant::now();
+            let operation = command.request.operation();
             if matches!(&command.request, Request::Read { len, .. } if *len > MAX_READ_BYTES) {
+                tracing::warn!(
+                    session = id,
+                    tenant = tenant_id,
+                    sequence,
+                    decision = "deny",
+                    error_category = "read_limit",
+                    "read limit rejected"
+                );
                 break;
             }
             let result = {
@@ -275,6 +340,10 @@ impl<B: GpuBackend> Service<B> {
                         .map_err(error_code)
                 }
             };
+            tracing::info!(session = id, tenant = tenant_id, sequence, operation = ?operation,
+                decision = if result.is_ok() { "allow" } else { "deny" },
+                error_category = ?result.as_ref().err(), duration_ns = started.elapsed().as_nanos() as u64,
+                "service request decision");
             let reply = Reply {
                 version: VERSION,
                 sequence,

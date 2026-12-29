@@ -460,3 +460,69 @@ mod tests {
         }
     }
 }
+
+impl<B: cog_backend::ComputeBackend> MemoryManager<B> {
+    /// Run fixed compute only against owned, active allocations.
+    /// This host API does not add a new operation to the tenant wire protocol.
+    pub fn vector_add(
+        &mut self,
+        tenant: TenantId,
+        job: cog_backend::VectorAdd,
+    ) -> Result<cog_backend::ComputeCompletion, CogError> {
+        self.ensure_access(tenant, job.left)?;
+        self.ensure_access(tenant, job.right)?;
+        self.ensure_access(tenant, job.output)?;
+        job.bytes().map_err(CogError::from)?;
+        self.backend
+            .vector_add(tenant, job)
+            .map_err(map_backend_error)
+    }
+}
+
+#[cfg(test)]
+mod compute_tests {
+    use super::*;
+    use cog_backend::{MockBackend, VectorAdd, MAX_VECTOR_ELEMENTS};
+
+    #[test]
+    fn fixed_compute_checks_ownership_dimensions_and_completion() {
+        let mut memory = MemoryManager::new(MockBackend::new(64));
+        let tenant = TenantId(1);
+        let a = memory.allocate(tenant, 8, 64).unwrap();
+        let b = memory.allocate(tenant, 8, 64).unwrap();
+        let out = memory.allocate(tenant, 8, 64).unwrap();
+        memory.write(tenant, a, 0, &[255; 8]).unwrap();
+        let ones: Vec<_> = [1u32, 2].into_iter().flat_map(u32::to_le_bytes).collect();
+        memory.write(tenant, b, 0, &ones).unwrap();
+        let job = VectorAdd {
+            left: a,
+            right: b,
+            output: out,
+            elements: 2,
+        };
+        assert_eq!(
+            memory.vector_add(TenantId(2), job),
+            Err(CogError::AllocationAccessDenied)
+        );
+        for invalid in [
+            VectorAdd { elements: 0, ..job },
+            VectorAdd {
+                elements: MAX_VECTOR_ELEMENTS + 1,
+                ..job
+            },
+            VectorAdd { elements: 3, ..job },
+            VectorAdd { output: a, ..job },
+        ] {
+            assert!(memory.vector_add(tenant, invalid).is_err());
+        }
+        assert_eq!(memory.read(tenant, out, 0, 8).unwrap(), vec![0; 8]);
+        assert_eq!(memory.vector_add(tenant, job).unwrap().elements, 2);
+        let expected: Vec<_> = [0u32, 1].into_iter().flat_map(u32::to_le_bytes).collect();
+        assert_eq!(memory.read(tenant, out, 0, 8).unwrap(), expected);
+        memory.cleanup_tenant(tenant);
+        assert_eq!(
+            memory.vector_add(tenant, job),
+            Err(CogError::TenantClosed(tenant))
+        );
+    }
+}

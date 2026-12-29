@@ -9,6 +9,7 @@ members = [
     "crates/cog-cli",
     "crates/cog-bench",
     "crates/cog-service",
+    "crates/cog-nvidia",
 ]
 
 [workspace.package]

@@ -289,3 +289,83 @@ mod tests {
         assert_eq!(backend.query().simulated_kernel_ns, u64::MAX);
     }
 }
+
+/// Maximum elements in the initial fixed work unit (256 KiB per buffer).
+pub const MAX_VECTOR_ELEMENTS: u32 = 65_536;
+
+/// Host-owned unsigned 32-bit vector addition, using little-endian buffer words.
+/// Output must be a distinct allocation; inputs may be the same allocation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VectorAdd {
+    /// First input allocation, starting at byte zero.
+    pub left: AllocationId,
+    /// Second input allocation, starting at byte zero.
+    pub right: AllocationId,
+    /// Output allocation, starting at byte zero.
+    pub output: AllocationId,
+    /// Non-zero word count, bounded by `MAX_VECTOR_ELEMENTS`.
+    pub elements: u32,
+}
+
+impl VectorAdd {
+    /// Validate work dimensions and reject output aliasing before submission.
+    pub fn bytes(self) -> Result<u64, BackendError> {
+        if self.elements == 0
+            || self.elements > MAX_VECTOR_ELEMENTS
+            || self.output == self.left
+            || self.output == self.right
+        {
+            return Err(BackendError::Failure(
+                "invalid vector dimensions or output alias".into(),
+            ));
+        }
+        Ok(u64::from(self.elements) * 4)
+    }
+}
+
+/// Synchronous completion; this is never returned for submission alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ComputeCompletion {
+    /// Number of output words confirmed complete.
+    pub elements: u32,
+    /// Measured host time including submission and completion synchronization.
+    pub host_elapsed_ns: u64,
+}
+
+/// Optional fixed-compute extension; arbitrary tenant kernel code is not accepted.
+pub trait ComputeBackend: GpuBackend {
+    /// Validate all references before mutation and wait for actual completion.
+    /// Addition wraps modulo 2^32. On ambiguous execution failure the backend
+    /// must reject further work and keep allocations owned for quarantine.
+    fn vector_add(
+        &mut self,
+        tenant: TenantId,
+        job: VectorAdd,
+    ) -> Result<ComputeCompletion, BackendError>;
+}
+
+impl ComputeBackend for MockBackend {
+    fn vector_add(
+        &mut self,
+        tenant: TenantId,
+        job: VectorAdd,
+    ) -> Result<ComputeCompletion, BackendError> {
+        let bytes = job.bytes()?;
+        let left = self.read(tenant, job.left, 0, bytes)?;
+        let right = self.read(tenant, job.right, 0, bytes)?;
+        if self.allocation(tenant, job.output)?.bytes.len() < bytes as usize {
+            return Err(BackendError::OutOfBounds);
+        }
+        let mut output = Vec::with_capacity(bytes as usize);
+        for (a, b) in left.chunks_exact(4).zip(right.chunks_exact(4)) {
+            let a = u32::from_le_bytes(a.try_into().expect("four-byte word"));
+            let b = u32::from_le_bytes(b.try_into().expect("four-byte word"));
+            output.extend(a.wrapping_add(b).to_le_bytes());
+        }
+        self.write(tenant, job.output, 0, &output)?;
+        Ok(ComputeCompletion {
+            elements: job.elements,
+            host_elapsed_ns: 0,
+        })
+    }
+}

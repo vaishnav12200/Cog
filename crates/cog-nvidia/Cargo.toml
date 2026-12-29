@@ -1,0 +1,20 @@
+[package]
+name = "cog-nvidia"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+cuda = []
+
+[dependencies]
+cog-core.workspace = true
+cog-backend.workspace = true
+
+[dev-dependencies]
+cog-mem.workspace = true
+
+[[example]]
+name = "smoke"
+required-features = ["cuda"]

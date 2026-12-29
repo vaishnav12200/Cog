@@ -24,7 +24,7 @@ These are goals for the COG-controlled path. They do not imply isolation against
 ## Trust boundaries and assumptions
 
 - The host administrator, COG process, and the code/configuration that creates tenant policies are trusted.
-- A caller cannot choose or forge the tenant identity assigned by the trusted host-side integration. Milestone 1 accepts a `Tenant` value directly and does not implement authentication or a sandbox boundary.
+- A caller cannot choose or forge the tenant identity assigned by the trusted host-side integration. The library accepts a trusted `Tenant` value directly. Stage 1 binds host-owned tenant records to dedicated sockets and applies the documented bubblewrap boundary; see `STAGE_VALIDATION.md` for the tested configuration.
 - A tenant may submit malformed, unauthorized, oversized, or high-volume requests, and may request very long kernel work.
 - The mock backend is trusted as test code. It models allocation ownership, byte access, scrubbing, and elapsed work; it does not model a real device driver, device memory hierarchy, concurrency, firmware, or side channels.
 - The scheduler's bound applies to the modeled execution slices. It assumes the backend can return control after each slice.
@@ -45,9 +45,9 @@ These are goals for the COG-controlled path. They do not imply isolation against
 | Cross-tenant memory leakage, including stale bytes analogous to the LeftoverLocals class of concern | Mock backend checks allocation ownership; memory manager scrubs before release; tests verify bytes are zero after region reuse. | A software mock cannot demonstrate that physical GPU memory, caches, firmware, or vendor drivers are scrubbed correctly. No LeftoverLocals exploit is reproduced or claimed blocked. |
 | Denial of service through huge allocations | Per-tenant memory quota plus mock backend capacity checks. | Does not model fragmentation, pinned host memory, driver allocations, or all backend resource pools. |
 | Denial of service through long kernels | Scheduler splits modeled work into slices and serves active tenants round-robin. Individual gateway launch duration is quota-limited. Scheduled batches have job-count and per-tenant total-work admission ceilings; scheduled duration quotas apply per slice. | A real GPU may not preempt arbitrary kernels. Long non-preemptible work can exceed any userspace latency bound. |
-| Driver attack surface | Gateway provides a small typed operation set; tenant API has no direct driver calls in this milestone. | No sandbox or real driver integration exists yet. The driver still remains trusted and exposed to the COG process. |
+| Driver attack surface | Gateway provides a small typed operation set; tenant API has no direct driver calls in this milestone. | A bubblewrap sandbox is validated for the mock service; real driver integration is absent. The driver still remains trusted and exposed to the COG process. |
 | Side channels (timing, caches, shared execution units, power, contention) | Not addressed by the mock. | No side-channel confidentiality guarantee. Hardware partitioning and platform-specific investigation may be required. |
-| Host compromise from a malicious tenant | Future design goal is to keep tenants from accessing the host driver directly. | No sandbox, syscall boundary, privilege separation, or host hardening is implemented in M1. |
+| Host compromise from a malicious tenant | Future design goal is to keep tenants from accessing the host driver directly. | Stage 1 isolates client filesystem, PID, and device visibility using the documented bubblewrap profile. It is not a general host-hardening or kernel-vulnerability defense. |
 
 ## What software cannot guarantee
 

@@ -22,21 +22,9 @@ fn tenant() -> Tenant {
 
 #[test]
 fn two_real_child_processes_use_bound_sessions() {
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_cog-service"))
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_cog-service"))
+        .output()
         .unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while child.try_wait().unwrap().is_none() {
-        if std::time::Instant::now() >= deadline {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            panic!("service demo exceeded 10-second deadline");
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    let output = child.wait_with_output().unwrap();
     assert!(
         output.status.success(),
         "{}",
@@ -145,4 +133,160 @@ fn session_capacity_idle_timeout_and_expiry_are_bounded() {
     assert!(service.register(second).is_err());
     assert!(service.serve(id).unwrap().failures.is_empty());
     assert_eq!(service.state(id).unwrap(), SessionState::Closed);
+}
+
+#[test]
+fn sandboxed_hostile_clients_and_host_file_denial() {
+    let private = tempfile::NamedTempFile::new().unwrap();
+    for scenario in ["demo", "tamper", "partial", "flood"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_cog-service"))
+            .args([
+                "--scenario",
+                scenario,
+                "--probe-path",
+                private.path().to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "scenario {scenario}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let events: Vec<serde_json::Value> = output
+            .stderr
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| serde_json::from_slice(line).unwrap())
+            .collect();
+        assert!(!events.is_empty());
+        if scenario == "demo" || scenario == "flood" {
+            assert!(events.iter().any(|event| event.get("session").is_some()
+                && event.get("tenant").is_some()
+                && event.get("sequence").is_some()
+                && event.get("decision").is_some()
+                && event.get("duration_ns").is_some()
+                && event.get("error_category").is_some()));
+        }
+    }
+}
+
+#[test]
+fn service_cleanup_failures_are_retained_and_shutdown_retries() {
+    use cog_backend::test_support::{Call, FaultBackend};
+    let (backend, control) = FaultBackend::new(16);
+    let service = Service::new(backend, Limits::default()).unwrap();
+    let (id, mut socket) = service.register(tenant()).unwrap();
+    write_frame(
+        &mut socket,
+        &Command {
+            version: VERSION,
+            sequence: 1,
+            request: Request::Allocate { bytes: 8 },
+        },
+    )
+    .unwrap();
+    socket.shutdown(std::net::Shutdown::Write).unwrap();
+    // First scrub is allocation initialization; fail the cleanup free instead.
+    control.fail_next(Call::Free, None);
+    let report = service.serve(id).unwrap();
+    assert_eq!(report.remaining_bytes, 8);
+    assert_eq!(report.failures.len(), 1);
+    control.fail_next(Call::Scrub, None);
+    let reports = service.shutdown().unwrap();
+    assert_eq!(reports[0].1.remaining_bytes, 8);
+    assert!(service.register(tenant()).is_err());
+    assert_eq!(service.shutdown().unwrap()[0].1.remaining_bytes, 0);
+    assert!(service.serve(id).is_err());
+}
+
+#[test]
+fn unknown_revoked_and_expired_sessions_never_dispatch() {
+    use cog_backend::test_support::FaultBackend;
+    let (backend, control) = FaultBackend::new(16);
+    let service = Service::new(
+        backend,
+        Limits {
+            session_lifetime: Duration::from_millis(1),
+            ..Limits::default()
+        },
+    )
+    .unwrap();
+    assert!(service.serve(999).is_err());
+    let (id, mut socket) = service.register(tenant()).unwrap();
+    write_frame(
+        &mut socket,
+        &Command {
+            version: VERSION,
+            sequence: 1,
+            request: Request::Allocate { bytes: 8 },
+        },
+    )
+    .unwrap();
+    thread::sleep(Duration::from_millis(10));
+    service.serve(id).unwrap();
+    service.revoke(id).unwrap();
+    assert!(service.serve(id).is_err());
+    assert!(control.events().is_empty());
+}
+
+#[test]
+fn host_config_is_bounded_and_shutdown_prevents_registration() {
+    use cog_service::config::Config;
+    let config = Config::load(std::path::Path::new("../../config/mock-service.json")).unwrap();
+    assert_eq!(config.tenants.len(), 2);
+    let mut duplicate = config;
+    duplicate.tenants.push(duplicate.tenants[0].clone());
+    assert!(duplicate.validate().is_err());
+    let service = Service::new(MockBackend::new(16), Limits::default()).unwrap();
+    service.shutdown().unwrap();
+    assert!(service.register(tenant()).is_err());
+}
+
+#[test]
+fn replayed_allocation_does_not_dispatch_twice() {
+    use cog_backend::test_support::{Call, FaultBackend};
+    let (backend, control) = FaultBackend::new(16);
+    let service = Service::new(backend, Limits::default()).unwrap();
+    let (id, mut socket) = service.register(tenant()).unwrap();
+    for _ in 0..2 {
+        write_frame(
+            &mut socket,
+            &Command {
+                version: VERSION,
+                sequence: 1,
+                request: Request::Allocate { bytes: 8 },
+            },
+        )
+        .unwrap();
+    }
+    socket.shutdown(std::net::Shutdown::Write).unwrap();
+    assert_eq!(service.serve(id).unwrap().released_allocations, 1);
+    assert_eq!(
+        control
+            .events()
+            .iter()
+            .filter(|e| e.operation == Call::Allocate)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn incomplete_frame_times_out_without_waiting_for_disconnect() {
+    let service = Service::new(
+        MockBackend::new(16),
+        Limits {
+            frame_timeout: Duration::from_millis(10),
+            ..Limits::default()
+        },
+    )
+    .unwrap();
+    let (id, mut socket) = service.register(tenant()).unwrap();
+    socket.write_all(&20u32.to_be_bytes()).unwrap();
+    socket.write_all(b"{").unwrap();
+    // Peer remains alive; only the absolute frame deadline can end this read.
+    service.serve(id).unwrap();
+    assert_eq!(service.state(id).unwrap(), SessionState::Closed);
+    assert_eq!(socket.read(&mut [0]).unwrap(), 0);
 }

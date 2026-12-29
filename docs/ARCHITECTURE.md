@@ -2,7 +2,7 @@
 
 ## Milestone 1 boundary
 
-COG is a userspace Linux runtime design, not a new kernel. The first milestone builds a Rust workspace around a mock backend so policy, accounting, and scheduling behavior can be exercised without a GPU. No crate in this milestone opens a device or calls a vendor driver.
+COG is a userspace Linux runtime design, not a new kernel. The first milestone builds a Rust workspace around a mock backend so policy, accounting, and scheduling behavior can be exercised without a GPU. The default mock backend does not open a GPU device or call a vendor driver. The experimental Stage 2 `cog-nvidia` backend does so only when explicitly enabled; it is not wired into the tenant service yet. Stage 1 adds the Unix-socket service and bubblewrap supervisor described in [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md).
 
 ```text
 Tenant request
@@ -36,7 +36,7 @@ cog-gateway -- policy + request quota + decision log
 
 Every operation represented by the typed request API is checked against an explicit operation allowlist. The gateway counts attempted requests, including denied ones. Allocation sizes and individual launch durations are checked against tenant quotas. Memory access is checked by the backend against the allocation owner; the allocation handle is not treated as authorization by itself.
 
-M1 passes a `Tenant` object directly to the gateway. That is a test seam, not tenant authentication. A future host integration must derive tenant identity and policy from trusted runtime state, not tenant-controlled request data. The proposed M2 identity contract is documented in [`SANDBOX_BOUNDARY.md`](SANDBOX_BOUNDARY.md); it is design-only and does not imply sandbox support exists.
+M1 passes a `Tenant` object directly to the gateway. That is a test seam, not tenant authentication. A future host integration must derive tenant identity and policy from trusted runtime state, not tenant-controlled request data. The proposed M2 identity contract is documented in [`SANDBOX_BOUNDARY.md`](SANDBOX_BOUNDARY.md); its Stage 1 implementation is validated for the Linux configuration in [STAGE_VALIDATION.md](STAGE_VALIDATION.md).
 
 ## Memory lifecycle
 
@@ -60,6 +60,6 @@ The scheduler's execution bound is conditional on a backend returning control at
 
 ## Backend contract
 
-`GpuBackend` covers allocation, free, scrub, reads/writes, launch of one bounded work unit, and capability/accounting query. Allocation failures must not leak acquired resources; successful handles must be fresh. Scrub success requires completed clearing. Scrub/free failures retain ownership and allow safe retries; ambiguous hardware outcomes require backend quarantine. The memory manager relies on this contract and cannot enforce device behavior itself. The optional `test-support` feature exposes a mock fixture with one-shot failures and ordered backend-attempt events; it is enabled only through development dependencies in the workspace. The interface is safe Rust and the current workspace forbids unsafe code. Future hardware integrations may require carefully isolated unsafe code in a separate backend crate, with explicit safety justification and review; they are not included here.
+`GpuBackend` covers allocation, free, scrub, reads/writes, launch of one bounded work unit, and capability/accounting query. Allocation failures must not leak acquired resources; successful handles must be fresh. Scrub success requires completed clearing. Scrub/free failures retain ownership and allow safe retries; ambiguous hardware outcomes require backend quarantine. The memory manager relies on this contract and cannot enforce device behavior itself. The optional `test-support` feature exposes a mock fixture with one-shot failures and ordered backend-attempt events; it is enabled only through development dependencies in the workspace. The policy and backend-trait interfaces use safe Rust. The opt-in `cog-nvidia` hardware crate confines unsafe driver FFI to its implementation; see its [safety contract](../crates/cog-nvidia/SAFETY.md). Other runtime crates forbid unsafe code. Hardware integration is experimental and requires independent review before security use.
 
-AMD, Intel, and NVIDIA implementations remain future work. One trait does not imply that vendors expose equivalent memory isolation, scheduling, or preemption guarantees.
+AMD and Intel implementations remain future work; NVIDIA has an initial hardware-only smoke implementation. One trait does not imply that vendors expose equivalent memory isolation, scheduling, or preemption guarantees.

@@ -10,8 +10,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6.0.3
-        with:
-          components: rustfmt, clippy
+      - name: Rust components
+        run: rustup component add rustfmt clippy
+      - name: Sandbox dependency
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - uses: Swatinem/rust-cache@v2
       - name: Format
         run: cargo fmt --all -- --check

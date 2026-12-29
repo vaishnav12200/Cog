@@ -1,6 +1,6 @@
 # M2 Sandbox Boundary: Identity Contract
 
-**Status:** identity requirements with an initial mock service implementation. The host-bound socket registry and versioned IPC are described in [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md). A sandbox, OCI integration, and verified device-access restrictions are not yet implemented.
+**Status:** Stage 1 identity checks validated for the documented bubblewrap/Linux mock service configuration. See [STAGE_VALIDATION.md](STAGE_VALIDATION.md) for evidence and [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md) for IPC and sandbox details. OCI integration and physical GPU isolation are not implemented.
 
 ## Required invariant
 
@@ -33,7 +33,7 @@ trusted supervisor
 
 ## Initial transport choice
 
-The initial service uses dedicated supervisor-created Unix socket pairs. M2 still needs a sandbox/runtime integration and review (for example, an OCI runtime or containerd shim). The transport must provide a trustworthy way for the supervisor to bind a connection to the sandbox it launched. A tenant-supplied ID in a message is not sufficient authentication. The current endpoint-binding mechanism is an initial implementation; no sandbox implementation is validated yet.
+The initial service uses dedicated supervisor-created Unix socket pairs. The supervisor now applies the documented bubblewrap sandbox. Broader runtime integration (for example, an OCI runtime or containerd shim) remains future work. The transport must provide a trustworthy way for the supervisor to bind a connection to the sandbox it launched. A tenant-supplied ID in a message is not sufficient authentication. The current endpoint binding and sandbox are validated only on the configuration in the validation report.
 
 ## Small M2 acceptance checks
 

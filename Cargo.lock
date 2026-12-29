@@ -241,6 +241,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cog-service"
+version = "0.1.0"
+dependencies = [
+ "cog-backend",
+ "cog-core",
+ "cog-gateway",
+ "cog-mem",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "core_detect"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

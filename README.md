@@ -27,6 +27,7 @@ COG is a Linux userspace isolation layer in development. It is designed to sit b
 | `cog-sched` | Equal-share round-robin scheduler with bounded simulated slices. |
 | `cog-cli` | Two-tenant mock scenario. |
 | `cog-bench` | Criterion gateway and scheduler benchmarks. |
+| `cog-service` | Initial host-bound Unix-socket service and two-process mock demo. |
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the request path and [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) for security boundaries and limitations.
 
@@ -46,6 +47,8 @@ cargo bench -p cog-bench
 ```
 
 The CLI prints whether a cross-tenant read and over-quota allocation were denied, plus simulated p99 latency and the maximum scheduler slice. These are model results—not hardware benchmarks or real-GPU security claims.
+
+Run the initial service demo with `cargo run -p cog-service`. Its [protocol and remaining Stage 1 work](docs/SERVICE_PROTOCOL.md) are documented separately; the demo does not sandbox its child processes.
 
 ## Project status
 

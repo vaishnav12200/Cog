@@ -38,6 +38,8 @@ Exit: existing tests plus these regressions pass; failure paths preserve ownersh
 
 ## Stage 1: trusted service boundary
 
+Implementation status: started on 29 December 2026. `cog-service` now includes a host-bound session registry, strict versioned framing, IO/session limits, client library, revoke/disconnect cleanup, and two-child-process mock demo. The initial workspace suite has 33 passing tests. See [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md) for the contract and remaining work. Sandbox/device denial and installed audit collection remain required before declaring this stage complete.
+
 Build a small host daemon and client library around the current gateway. Keep policy and quota configuration in the trusted daemon.
 
 - Use a local Unix-domain connection for beta IPC. Have the supervisor launch each client with a dedicated inherited connection bound to its tenant. Do not accept tenant identity, policy, or quota from request payloads. Document descriptor inheritance and close unintended descriptors.

@@ -83,6 +83,7 @@ pub struct Tenant {
 
 /// A request presented to the mediation gateway.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum Request {
     /// Allocate device memory.
     Allocate {

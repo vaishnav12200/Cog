@@ -1,6 +1,6 @@
 # M2 Sandbox Boundary: Identity Contract
 
-**Status:** proposal only. This note defines one small M2 design decision: how the gateway should learn which tenant is making a request. It does not implement a sandbox, IPC transport, OCI integration, or authentication mechanism.
+**Status:** identity requirements with an initial mock service implementation. The host-bound socket registry and versioned IPC are described in [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md). A sandbox, OCI integration, and verified device-access restrictions are not yet implemented.
 
 ## Required invariant
 
@@ -31,9 +31,9 @@ trusted supervisor
 - The sandbox does not receive direct access to GPU device nodes or the host driver; GPU work goes through the gateway.
 - Session teardown must stop accepting requests and trigger the existing allocation cleanup path. Real-device cleanup and scrubbing guarantees remain backend-specific and must be tested separately.
 
-## Transport is not decided here
+## Initial transport choice
 
-M2 still needs to choose and review an IPC/runtime integration (for example, an OCI runtime or containerd shim). The transport must provide a trustworthy way for the supervisor to bind a connection to the sandbox it launched. A tenant-supplied ID in a message is not sufficient authentication. No particular socket mechanism, credential API, or sandbox implementation is assumed by this document.
+The initial service uses dedicated supervisor-created Unix socket pairs. M2 still needs a sandbox/runtime integration and review (for example, an OCI runtime or containerd shim). The transport must provide a trustworthy way for the supervisor to bind a connection to the sandbox it launched. A tenant-supplied ID in a message is not sufficient authentication. The current endpoint-binding mechanism is an initial implementation; no sandbox implementation is validated yet.
 
 ## Small M2 acceptance checks
 

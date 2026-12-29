@@ -1,0 +1,14 @@
+[package]
+name = "cog-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cog-core.workspace = true
+cog-backend.workspace = true
+cog-gateway.workspace = true
+cog-mem.workspace = true
+serde.workspace = true
+serde_json = "1"

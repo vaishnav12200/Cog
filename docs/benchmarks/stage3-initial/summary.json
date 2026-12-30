@@ -1,0 +1,37 @@
+{
+  "status": "preliminary_not_release_evidence",
+  "utc": "2026-12-30T16:29:12.742530+00:00",
+  "commit": "82bb96448d963967ec43627396eca8208fe8e58195e23b8d3cd6877175fa54aa",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "cpu": "AMD Ryzen 5 7235HS",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "samples": 100,
+  "warmup": 10,
+  "build": "release",
+  "audit_subscriber": "none",
+  "transport": "unix_socket_threads_without_sandbox",
+  "comparisons": [
+    {
+      "elements": [
+        65536
+      ],
+      "direct_median_jobs_s": 21566.160451371114,
+      "socket_median_jobs_s": 15434.351990275123,
+      "throughput_loss_fraction": 0.28432545862405234,
+      "within_initial_15_percent_target": false
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "direct_median_jobs_s": 39550.89171440459,
+      "socket_median_jobs_s": 20060.522596674167,
+      "throughput_loss_fraction": 0.4927921539284019,
+      "within_initial_15_percent_target": false
+    }
+  ],
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB"
+}

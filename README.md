@@ -51,6 +51,8 @@ The CLI prints whether a cross-tenant read and over-quota allocation were denied
 
 Run the initial service demo with `cargo run -p cog-service`. Its [protocol and sandbox profile](docs/SERVICE_PROTOCOL.md) are documented separately. The demo requires bubblewrap and user-namespace support.
 
+Stage 3 beta validation has [started](docs/STAGE3_STATUS.md). Initial GPU measurements miss the performance target; the 24-hour reliability gate remains open.
+
 ## Project status
 
 See the [beta roadmap](docs/BETA_ROADMAP.md) for the staged plan, acceptance gates, and immediate implementation queue.

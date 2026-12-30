@@ -1,5 +1,9 @@
 # Benchmarks
 
+## Stage 3 measurement layer
+
+The new `scripts/measure-stage3.py` builds a release tool comparing direct fixed compute with real Unix-socket clients, preserving raw per-tenant samples and host metadata. It is separate from Criterion, uses thread clients without sandboxing, and does not yet validate deployed-service overhead. See [Stage 3 status and recorded baseline](STAGE3_STATUS.md). Initial GPU results miss the roadmap's 15% throughput-loss target; no production performance claim is made.
+
 ## Available benchmark
 
 Run the Criterion benchmark suite with:

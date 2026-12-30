@@ -54,7 +54,7 @@ Exit: a scripted two-client mock demonstration passes all identity checks in `SA
 
 ## Stage 2: one real GPU backend
 
-Implementation status: started on 29 December 2026. Host inventory identified an RTX 3050 with NVIDIA driver 620.85.02. The opt-in `cog-nvidia` backend passed fixed-compute hardware smoke checks. See [the platform matrix and remaining exit requirements](hardware/NVIDIA_RTX3050.md). The CUDA operation is not yet exposed through the gateway/service; Stage 2 is not complete.
+Implementation status: complete on 30 December 2026 for bounded fixed compute on the documented NVIDIA platform, with fail-stop recovery. Five two-client sandboxed hardware runs, the explicit recovery test, and 41 portable regression tests passed. See [Stage 2 acceptance](hardware/STAGE2_ACCEPTANCE.md) for evidence and unsupported behavior. Hardware time budgets are observed, not enforced by preemption.
 
 First inventory the GPU host available to the team. Record device model, driver, firmware where available, kernel, runtime, and required privileges. Select the initial backend based on that available test platform; a vendor decision is not a prerequisite for Stage 0.
 

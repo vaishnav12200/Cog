@@ -34,6 +34,8 @@ pub enum Operation {
     Write,
     /// Launch simulated or backend kernel work.
     Launch,
+    /// Execute host-owned fixed compute.
+    Compute,
     /// Query backend capabilities and counters.
     Query,
 }
@@ -47,6 +49,9 @@ pub struct Quota {
     pub max_requests: u64,
     /// Maximum duration of one launch request, in simulated nanoseconds.
     pub max_kernel_ns_per_request: u64,
+    /// Maximum fixed-compute words per request; missing config denies compute.
+    #[serde(default)]
+    pub max_compute_elements_per_request: u32,
 }
 
 /// Allowlist of operations available to a tenant.
@@ -118,6 +123,17 @@ pub enum Request {
         /// Requested simulated execution duration in nanoseconds.
         work_ns: u64,
     },
+    /// Add two owned u32 buffers into a distinct output buffer.
+    VectorAdd {
+        /// First input handle.
+        left: AllocationId,
+        /// Second input handle.
+        right: AllocationId,
+        /// Output handle.
+        output: AllocationId,
+        /// Nonzero word count.
+        elements: u32,
+    },
     /// Query backend capabilities and counters.
     Query,
 }
@@ -131,6 +147,7 @@ impl Request {
             Self::Read { .. } => Operation::Read,
             Self::Write { .. } => Operation::Write,
             Self::Launch { .. } => Operation::Launch,
+            Self::VectorAdd { .. } => Operation::Compute,
             Self::Query => Operation::Query,
         }
     }
@@ -156,8 +173,23 @@ pub enum Response {
         /// Simulated duration in nanoseconds.
         elapsed_ns: u64,
     },
+    /// Fixed compute completed and synchronized successfully.
+    Computed {
+        /// Completed words.
+        elements: u32,
+        /// Host submission plus synchronization duration, not device time.
+        host_elapsed_ns: u64,
+        /// Device event duration, absent for simulation.
+        device_elapsed_ns: Option<u64>,
+        /// Observed device duration exceeded the requested budget; no preemption implied.
+        budget_overrun: bool,
+    },
     /// Backend capability and accounting snapshot.
     DeviceInfo {
+        /// Whether the backend permits new work.
+        healthy: bool,
+        /// Supported maximum words; zero means unsupported.
+        max_compute_elements: u32,
         /// Backend name.
         name: String,
         /// Total device memory exposed by the backend.

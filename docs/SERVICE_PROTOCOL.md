@@ -1,4 +1,4 @@
-# Local service protocol, version 1
+# Local service protocol, version 2
 
 Status: Stage 1 service alpha validated on the configuration recorded in [STAGE_VALIDATION.md](STAGE_VALIDATION.md), 29 December 2026. `cog-service` provides a session registry, bounded Unix-stream transport, sequential client library, configured sandboxed supervisor, and JSON audit collection. This remains a mock service alpha.
 
@@ -25,10 +25,10 @@ Each message is a four-byte unsigned big-endian JSON-body length followed by exa
 Client envelope:
 
 ```json
-{"version":1,"sequence":1,"request":{"Allocate":{"bytes":8}}}
+{"version":2,"sequence":1,"request":{"Allocate":{"bytes":8}}}
 ```
 
-Subsequent sequences must be exactly the preceding sequence plus one, without wraparound. Request uses the existing `cog-core::Request` enum. Query is encoded as `"Query"`. Unknown fields in both envelopes and request variants are rejected, including tenant, policy, and quota fields. The protocol exposes direct operations only; scheduling batches and administration are host-side APIs.
+Subsequent sequences must be exactly the preceding sequence plus one, without wraparound. Request uses the existing `cog-core::Request` enum. Query is encoded as `"Query"`. Unknown fields in both envelopes and request variants are rejected, including tenant, policy, and quota fields. Protocol v2 adds `VectorAdd { left, right, output, elements }`, mapping to the Compute allowlist operation, and adds health/capabilities to DeviceInfo. Tenant quota `max_compute_elements_per_request` defaults to zero when absent. Protocol v1 peers are rejected; there is no implicit downgrade. Compute dimensions are 1–65,536 u32 words, with distinct output and validated owned ranges. Scheduling batches and administration remain host-side APIs.
 
 Replies contain `version`, matching `sequence`, and a Serde Result: `{"Ok": <Response>}` or `{"Err": "Quota"}`. Error categories are Session, Policy, Quota, Access, Invalid, and Backend. Internal backend error strings are not sent to clients. Protocol failures close the connection without a reply; the reserved Protocol category is not currently emitted. A client must stop using its connection after any framing, IO, version, or sequence error. Requests are never automatically replayed.
 
@@ -71,4 +71,6 @@ The host installs a tracing subscriber that emits JSON records on stderr. Servic
 
 Run `scripts/validate-stages.sh` on a Linux host with bubblewrap, user namespaces, a Rust toolchain, cached dependencies, and cargo-deny. The script fails on missing sandbox support, failing tests, or dependency-policy failures. It uses offline advisory data; CI runs the normal dependency-policy check. The boundary tests include sandboxed tampering, quota floods, partial frames, disconnect cleanup, unknown/revoked/expired sessions, replay rejection, service cleanup failure/retry, and descriptor/process visibility probes. There are no skipped sandbox tests.
 
-The service alpha supports only promptly returning mock backend operations. Real GPU access, secure erasure, hardware preemption, arbitrary workload hosting, operational fleet management, and platform-wide sandbox guarantees remain outside Stage 1.
+The CUDA service is explicitly enabled with `cargo run -p cog-service --features cuda -- --config config/cuda-service.json --scenario compute`. Computed responses include elements, host_elapsed_ns, optional device_elapsed_ns, and budget_overrun. CUDA returns only after synchronization; the per-request nanosecond budget reports overruns and cannot force preemption. The host finalizes the context after shutdown. [Hardware acceptance](hardware/STAGE2_ACCEPTANCE.md) defines the supported fail-stop behavior.
+
+The mock service supports promptly returning simulated operations; hardware calls remain synchronous. Real GPU access, secure erasure, hardware preemption, arbitrary workload hosting, operational fleet management, and platform-wide sandbox guarantees remain outside Stage 1.

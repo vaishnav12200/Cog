@@ -57,6 +57,26 @@ pub struct BackendInfo {
 /// quarantined rather than report successful release. These are backend
 /// obligations, not guarantees the manager can establish for arbitrary devices.
 pub trait GpuBackend {
+    /// Explicit final context/resource teardown. No work may be replayed.
+    fn close(&mut self) -> Result<(), BackendError> {
+        Ok(())
+    }
+    /// Readiness latch; false requires explicit recovery before admission.
+    fn healthy(&self) -> bool {
+        true
+    }
+    /// Supported maximum words, zero for unsupported backends.
+    fn max_compute_elements(&self) -> u32 {
+        0
+    }
+    /// Complete fixed compute synchronously; unsupported by default.
+    fn compute(
+        &mut self,
+        _tenant: TenantId,
+        _job: VectorAdd,
+    ) -> Result<ComputeCompletion, BackendError> {
+        Err(BackendError::Failure("fixed compute unsupported".into()))
+    }
     /// Allocate memory for a tenant and return its opaque handle.
     fn alloc(&mut self, tenant: TenantId, bytes: u64) -> Result<AllocationId, BackendError>;
     /// Scrub all bytes in an allocation before reuse or release.
@@ -140,6 +160,16 @@ impl MockBackend {
 }
 
 impl GpuBackend for MockBackend {
+    fn max_compute_elements(&self) -> u32 {
+        MAX_VECTOR_ELEMENTS
+    }
+    fn compute(
+        &mut self,
+        tenant: TenantId,
+        job: VectorAdd,
+    ) -> Result<ComputeCompletion, BackendError> {
+        ComputeBackend::vector_add(self, tenant, job)
+    }
     fn alloc(&mut self, tenant: TenantId, bytes: u64) -> Result<AllocationId, BackendError> {
         let new_total = self
             .allocated_bytes
@@ -330,6 +360,8 @@ pub struct ComputeCompletion {
     pub elements: u32,
     /// Measured host time including submission and completion synchronization.
     pub host_elapsed_ns: u64,
+    /// Device event duration, absent for the mock backend.
+    pub device_elapsed_ns: Option<u64>,
 }
 
 /// Optional fixed-compute extension; arbitrary tenant kernel code is not accepted.
@@ -366,6 +398,7 @@ impl ComputeBackend for MockBackend {
         Ok(ComputeCompletion {
             elements: job.elements,
             host_elapsed_ns: 0,
+            device_elapsed_ns: None,
         })
     }
 }

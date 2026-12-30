@@ -56,6 +56,16 @@ impl<B: GpuBackend> Gateway<B> {
         self.memory.cleanup_tenant(tenant)
     }
 
+    /// Whether the backend currently permits new work.
+    pub fn is_healthy(&self) -> bool {
+        self.memory.capabilities().0
+    }
+
+    /// Final backend teardown; call only after closing every tenant.
+    pub fn close_backend(&mut self) -> Result<(), CogError> {
+        self.memory.close_backend()
+    }
+
     /// Validate, log, and execute a tenant request.
     pub fn handle(&mut self, tenant: &Tenant, request: Request) -> Result<Response, CogError> {
         let operation = request.operation();
@@ -182,6 +192,11 @@ impl<B: GpuBackend> Gateway<B> {
     }
 
     fn execute(&mut self, tenant: &Tenant, request: Request) -> Result<Response, CogError> {
+        if !self.is_healthy() && !matches!(request, Request::Query) {
+            return Err(CogError::Backend(
+                "backend unhealthy; new work rejected".into(),
+            ));
+        }
         match request {
             Request::Allocate { bytes } => {
                 let allocation =
@@ -218,9 +233,42 @@ impl<B: GpuBackend> Gateway<B> {
                     elapsed_ns: work_ns,
                 })
             }
+            Request::VectorAdd {
+                left,
+                right,
+                output,
+                elements,
+            } => {
+                if elements > tenant.quota.max_compute_elements_per_request {
+                    return Err(CogError::QuotaExceeded("compute words".into()));
+                }
+                if !self.memory.capabilities().0 {
+                    return Err(CogError::Backend("backend unhealthy".into()));
+                }
+                let completion = self.memory.compute(
+                    tenant.id,
+                    cog_backend::VectorAdd {
+                        left,
+                        right,
+                        output,
+                        elements,
+                    },
+                )?;
+                Ok(Response::Computed {
+                    elements: completion.elements,
+                    host_elapsed_ns: completion.host_elapsed_ns,
+                    device_elapsed_ns: completion.device_elapsed_ns,
+                    budget_overrun: completion
+                        .device_elapsed_ns
+                        .is_some_and(|ns| ns > tenant.quota.max_kernel_ns_per_request),
+                })
+            }
             Request::Query => {
                 let info = self.memory.query();
+                let (healthy, max_compute_elements) = self.memory.capabilities();
                 Ok(Response::DeviceInfo {
+                    healthy,
+                    max_compute_elements,
                     name: info.name,
                     total_memory_bytes: info.total_memory_bytes,
                     allocated_memory_bytes: info.allocated_memory_bytes,
@@ -273,6 +321,7 @@ mod tests {
                 max_memory_bytes: memory,
                 max_requests,
                 max_kernel_ns_per_request: max_kernel_ns,
+                max_compute_elements_per_request: 1024,
             },
         }
     }
@@ -487,6 +536,7 @@ mod tests {
                 max_memory_bytes: 64,
                 max_requests: 4,
                 max_kernel_ns_per_request: 10,
+                max_compute_elements_per_request: 1024,
             },
         };
         assert_eq!(
@@ -566,6 +616,81 @@ mod tests {
         assert!(matches!(
             gateway.handle(&tenant, Request::Launch { work_ns: 6 }),
             Err(CogError::QuotaExceeded(_))
+        ));
+    }
+}
+
+#[cfg(test)]
+mod compute_tests {
+    use super::*;
+    use cog_backend::MockBackend;
+    use cog_core::{AllocationId, Policy, Quota};
+    #[test]
+    fn compute_policy_quota_ownership_and_completion() {
+        let mut gateway = Gateway::new(MockBackend::new(64));
+        let mut tenant = Tenant {
+            id: TenantId(1),
+            policy: Policy::allow([Operation::Allocate, Operation::Write, Operation::Read]),
+            quota: Quota {
+                max_memory_bytes: 64,
+                max_requests: 100,
+                max_kernel_ns_per_request: 1000,
+                max_compute_elements_per_request: 4,
+            },
+        };
+        let mut ids = Vec::new();
+        for _ in 0..3 {
+            match gateway
+                .handle(&tenant, Request::Allocate { bytes: 16 })
+                .unwrap()
+            {
+                Response::Allocated { allocation } => ids.push(allocation),
+                _ => unreachable!(),
+            }
+        }
+        let request = Request::VectorAdd {
+            left: ids[0],
+            right: ids[1],
+            output: ids[2],
+            elements: 4,
+        };
+        assert_eq!(
+            gateway.handle(&tenant, request.clone()),
+            Err(CogError::PolicyDenied(Operation::Compute))
+        );
+        tenant.policy.allowed_operations.insert(Operation::Compute);
+        assert!(matches!(
+            gateway.handle(
+                &tenant,
+                Request::VectorAdd {
+                    left: ids[0],
+                    right: ids[1],
+                    output: ids[2],
+                    elements: 5
+                }
+            ),
+            Err(CogError::QuotaExceeded(_))
+        ));
+        assert_eq!(
+            gateway.handle(
+                &tenant,
+                Request::VectorAdd {
+                    left: AllocationId(999),
+                    right: ids[1],
+                    output: ids[2],
+                    elements: 4
+                }
+            ),
+            Err(CogError::AllocationAccessDenied)
+        );
+        assert!(matches!(
+            gateway.handle(&tenant, request),
+            Ok(Response::Computed { elements: 4, .. })
+        ));
+        gateway.cleanup_tenant(tenant.id);
+        assert!(matches!(
+            gateway.handle(&tenant, Request::Query),
+            Err(CogError::TenantClosed(_))
         ));
     }
 }

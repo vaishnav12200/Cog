@@ -15,6 +15,9 @@ pub fn install() -> Result<(), tracing::subscriber::SetGlobalDefaultError> {
 struct JsonSubscriber(AtomicU64);
 struct Fields(serde_json::Map<String, serde_json::Value>);
 impl Visit for Fields {
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        self.0.insert(field.name().into(), value.into());
+    }
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
         self.0.insert(
             field.name().to_owned(),

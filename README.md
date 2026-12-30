@@ -4,7 +4,7 @@
 
 COG is a Linux userspace isolation layer in development. It is designed to sit between sandboxed tenants—such as AI agents and inference jobs—and GPU drivers, mediating GPU access, tracking per-tenant memory quotas, scrubbing memory before reuse, and scheduling work in bounded slices.
 
-**The default service is simulation-only.** Milestones 0/1 use the mock backend. Stage 2 adds an experimental, opt-in NVIDIA hardware smoke backend; it is not yet connected to tenant sessions. Mock tests validate accounting and policy logic, and cannot establish real hardware isolation, secure erasure, or kernel preemption.
+**The default service is simulation-only.** Milestones 0/1 use the mock backend. Stage 2 adds an opt-in NVIDIA backend with quota-controlled fixed compute through sandboxed tenant sessions. Mock tests validate accounting and policy logic, and cannot establish real hardware isolation, secure erasure, or kernel preemption.
 
 > Software cannot create isolation that a GPU's silicon, firmware, and driver do not provide. COG's guarantees must be stated per platform and threat model.
 
@@ -55,7 +55,7 @@ Run the initial service demo with `cargo run -p cog-service`. Its [protocol and 
 
 See the [beta roadmap](docs/BETA_ROADMAP.md) for the staged plan, acceptance gates, and immediate implementation queue.
 
-Stages 0 and 1 are validated for the documented Linux mock configuration: policy, accounting, scheduling, host-bound IPC sessions, bubblewrap clients, and audit output. See the [validation report](docs/STAGE_VALIDATION.md). Stage 2 has started with an [opt-in NVIDIA backend and hardware smoke test](docs/hardware/NVIDIA_RTX3050.md). Hardware compute is not yet available through tenant sessions.
+Stages 0 and 1 are validated for the documented Linux mock configuration: policy, accounting, scheduling, host-bound IPC sessions, bubblewrap clients, and audit output. See the [validation report](docs/STAGE_VALIDATION.md). Stage 2 passed [fixed-compute hardware acceptance](docs/hardware/STAGE2_ACCEPTANCE.md) on the documented NVIDIA platform. Hardware execution remains opt-in and uses fail-stop recovery.
 
 ## Security limitations
 

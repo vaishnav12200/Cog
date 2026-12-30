@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Wire protocol version.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// Hard frame ceiling, checked before allocating a body buffer.
 pub const MAX_FRAME_BYTES: usize = 64 * 1024;
 /// Maximum bytes returned by one read request.
@@ -215,11 +215,21 @@ impl<B: GpuBackend> Service<B> {
         Ok(reports)
     }
 
+    /// Explicitly finalize the device after shutdown has revoked every session.
+    pub fn finalize(&self) -> io::Result<()> {
+        let mut inner = self.0.lock().map_err(|_| invalid())?;
+        if inner.accepting {
+            return Err(invalid());
+        }
+        inner.gateway.close_backend().map_err(io::Error::other)
+    }
+
     /// Bind a dedicated socket to a host-owned tenant. The returned client end
     /// must be passed only to that workload. There is no public listening socket.
     pub fn register(&self, tenant: Tenant) -> io::Result<(u64, UnixStream)> {
         let mut inner = self.0.lock().map_err(|_| invalid())?;
-        if !inner.accepting
+        if !inner.gateway.is_healthy()
+            || !inner.accepting
             || inner.sessions.len() >= inner.limits.max_sessions
             || inner.sessions.values().any(|s| s.tenant.id == tenant.id)
         {
@@ -344,6 +354,22 @@ impl<B: GpuBackend> Service<B> {
                 decision = if result.is_ok() { "allow" } else { "deny" },
                 error_category = ?result.as_ref().err(), duration_ns = started.elapsed().as_nanos() as u64,
                 "service request decision");
+            if let Ok(Response::Computed {
+                host_elapsed_ns,
+                device_elapsed_ns,
+                budget_overrun,
+                ..
+            }) = &result
+            {
+                tracing::info!(
+                    session = id,
+                    tenant = tenant_id,
+                    host_elapsed_ns = *host_elapsed_ns,
+                    device_elapsed_ns = device_elapsed_ns.unwrap_or(0),
+                    budget_overrun = *budget_overrun,
+                    "compute completed"
+                );
+            }
             let reply = Reply {
                 version: VERSION,
                 sequence,

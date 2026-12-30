@@ -17,6 +17,7 @@ fn tenant(id: u64) -> Tenant {
             max_memory_bytes: 1024,
             max_requests: 16,
             max_kernel_ns_per_request: 1000,
+            max_compute_elements_per_request: 1024,
         },
     }
 }
@@ -104,7 +105,7 @@ fn child(mode: &str, path: Option<&str>) -> io::Result<()> {
     match mode {
         "tamper" => {
             let body =
-                br#"{"version":1,"sequence":1,"tenant_id":999,"request":{"Allocate":{"bytes":8}}}"#;
+                br#"{"version":2,"sequence":1,"tenant_id":999,"request":{"Allocate":{"bytes":8}}}"#;
             let mut output = io::stdout().lock();
             output.write_all(&(body.len() as u32).to_be_bytes())?;
             output.write_all(body)?;
@@ -131,6 +132,7 @@ fn child(mode: &str, path: Option<&str>) -> io::Result<()> {
             Ok(())
         }
         "demo" => client_demo(),
+        "compute" => compute_demo(),
         _ => Err(io::Error::other("unknown client scenario")),
     }
 }
@@ -179,7 +181,27 @@ fn main() -> io::Result<()> {
         }
     }
     config.validate()?;
-    let service = Service::new(MockBackend::new(config.capacity_bytes), config.limits())?;
+    #[cfg(feature = "cuda")]
+    if scenario == "compute" {
+        let backend =
+            cog_nvidia::NvidiaBackend::new(0, config.capacity_bytes).map_err(io::Error::other)?;
+        return supervise(backend, config, scenario, private_path);
+    }
+    supervise(
+        MockBackend::new(config.capacity_bytes),
+        config,
+        scenario,
+        private_path,
+    )
+}
+
+fn supervise<B: cog_backend::GpuBackend + Send + 'static>(
+    backend: B,
+    config: Config,
+    scenario: &str,
+    private_path: Option<&str>,
+) -> io::Result<()> {
+    let service = Service::new(backend, config.limits())?;
     let mut children = Vec::new();
     let mut workers = Vec::new();
     let result = (|| -> io::Result<usize> {
@@ -273,6 +295,7 @@ fn main() -> io::Result<()> {
     for worker in workers {
         let _ = worker.join();
     }
+    service.finalize()?;
     if reports
         .iter()
         .any(|(_, report)| !report.failures.is_empty())
@@ -280,8 +303,68 @@ fn main() -> io::Result<()> {
         return Err(io::Error::other("shutdown cleanup incomplete"));
     }
     let released = result?;
-    println!(
-        "two-process mock service demo passed; cleaned {released} allocations; sandbox={scenario}"
-    );
+    println!("two-process service demo passed; cleaned {released} allocations; sandbox={scenario}");
+    Ok(())
+}
+
+fn compute_demo() -> io::Result<()> {
+    let mut client = Client::new(io::stdin().lock(), io::stdout().lock());
+    let mut handles = Vec::new();
+    for _ in 0..3 {
+        match client.request(Request::Allocate { bytes: 16 })? {
+            Ok(Response::Allocated { allocation }) => handles.push(allocation),
+            _ => return Err(io::Error::other("allocation failed")),
+        }
+    }
+    let data: Vec<_> = [1u32, u32::MAX, 4, 7]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    for allocation in &handles[..2] {
+        if client
+            .request(Request::Write {
+                allocation: *allocation,
+                offset: 0,
+                data: data.clone(),
+            })?
+            .is_err()
+        {
+            return Err(io::Error::other("write failed"));
+        }
+    }
+    if !matches!(
+        client.request(Request::VectorAdd {
+            left: handles[0],
+            right: handles[1],
+            output: handles[2],
+            elements: 4
+        })?,
+        Ok(Response::Computed { elements: 4, .. })
+    ) {
+        return Err(io::Error::other("compute failed"));
+    }
+    let expected: Vec<_> = [2u32, u32::MAX - 1, 8, 14]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    if client.request(Request::Read {
+        allocation: handles[2],
+        offset: 0,
+        len: 16,
+    })? != Ok(Response::Data { bytes: expected })
+    {
+        return Err(io::Error::other("GPU result mismatch"));
+    }
+    if client.request(Request::Allocate { bytes: u64::MAX })? != Err(ErrorCode::Quota) {
+        return Err(io::Error::other("quota bypass"));
+    }
+    if client.request(Request::Read {
+        allocation: AllocationId(u64::MAX),
+        offset: 0,
+        len: 4,
+    })? != Err(ErrorCode::Access)
+    {
+        return Err(io::Error::other("foreign handle accepted"));
+    }
     Ok(())
 }

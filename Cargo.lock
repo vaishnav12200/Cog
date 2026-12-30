@@ -257,6 +257,7 @@ dependencies = [
  "cog-core",
  "cog-gateway",
  "cog-mem",
+ "cog-nvidia",
  "serde",
  "serde_json",
  "tempfile",

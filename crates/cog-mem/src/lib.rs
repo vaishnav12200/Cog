@@ -156,6 +156,30 @@ impl<B: GpuBackend> MemoryManager<B> {
             .map_err(CogError::from)
     }
 
+    /// Final backend teardown after closing all tenant sessions.
+    pub fn close_backend(&mut self) -> Result<(), CogError> {
+        self.backend.close().map_err(CogError::from)
+    }
+
+    /// Backend readiness and fixed-compute capability.
+    pub fn capabilities(&self) -> (bool, u32) {
+        (self.backend.healthy(), self.backend.max_compute_elements())
+    }
+
+    /// Validate active owned buffers before fixed compute submission.
+    pub fn compute(
+        &mut self,
+        tenant: TenantId,
+        job: cog_backend::VectorAdd,
+    ) -> Result<cog_backend::ComputeCompletion, CogError> {
+        self.ensure_access(tenant, job.left)?;
+        self.ensure_access(tenant, job.right)?;
+        self.ensure_access(tenant, job.output)?;
+        job.bytes()
+            .map_err(|e| CogError::InvalidRequest(e.to_string()))?;
+        self.backend.compute(tenant, job).map_err(map_backend_error)
+    }
+
     /// Permanently close a tenant and attempt every allocation cleanup.
     /// Failed allocations remain quarantined and charged; call again to retry.
     pub fn cleanup_tenant(&mut self, tenant: TenantId) -> CleanupReport {

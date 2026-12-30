@@ -13,6 +13,10 @@ use std::{
 type Handle = *mut c_void;
 #[link(name = "cuda")]
 extern "C" {
+    fn cuEventCreate(event: *mut Handle, flags: c_uint) -> c_int;
+    fn cuEventRecord(event: Handle, stream: Handle) -> c_int;
+    fn cuEventElapsedTime(ms: *mut f32, start: Handle, end: Handle) -> c_int;
+    fn cuEventDestroy_v2(event: Handle) -> c_int;
     fn cuInit(flags: c_uint) -> c_int;
     fn cuDeviceGet(device: *mut c_int, ordinal: c_int) -> c_int;
     fn cuDeviceGetName(name: *mut c_char, len: c_int, device: c_int) -> c_int;
@@ -42,6 +46,18 @@ extern "C" {
     ) -> c_int;
 }
 
+struct Event(Handle);
+impl Drop for Event {
+    fn drop(&mut self) {
+        // SAFETY: this event is exclusively owned and its context outlives it.
+        if !self.0.is_null() {
+            unsafe {
+                let _ = cuEventDestroy_v2(self.0);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Allocation {
     owner: TenantId,
@@ -61,6 +77,7 @@ pub struct NvidiaBackend {
     used: u64,
     name: String,
     healthy: Cell<bool>,
+    teardown_failed: bool,
 }
 
 // SAFETY: the context is made current on the calling thread before every use.
@@ -90,6 +107,7 @@ impl NvidiaBackend {
             used: 0,
             name: "NVIDIA CUDA".into(),
             healthy: Cell::new(true),
+            teardown_failed: false,
         };
         let mut name = [0i8; 256];
         let image = CString::new(include_str!("vector_add.ptx")).expect("static PTX has no NUL");
@@ -182,6 +200,40 @@ fn initial(status: i32) -> Result<(), BackendError> {
 }
 
 impl GpuBackend for NvidiaBackend {
+    fn close(&mut self) -> Result<(), BackendError> {
+        self.healthy.set(false);
+        if self.context.is_null() {
+            return if self.teardown_failed {
+                Err(BackendError::Failure(
+                    "context teardown unresolved; operator recovery required".into(),
+                ))
+            } else {
+                Ok(())
+            };
+        }
+        // SAFETY: exclusively owned context, no outstanding host calls. No retry
+        // of an ambiguous destroy is made: failure requires process/operator recovery.
+        let status = unsafe { cuCtxDestroy_v2(self.context) };
+        self.context = ptr::null_mut();
+        self.teardown_failed = status != 0;
+        self.check(status)?;
+        self.allocations.clear();
+        self.used = 0;
+        Ok(())
+    }
+    fn healthy(&self) -> bool {
+        self.is_healthy()
+    }
+    fn max_compute_elements(&self) -> u32 {
+        cog_backend::MAX_VECTOR_ELEMENTS
+    }
+    fn compute(
+        &mut self,
+        tenant: TenantId,
+        job: VectorAdd,
+    ) -> Result<ComputeCompletion, BackendError> {
+        ComputeBackend::vector_add(self, tenant, job)
+    }
     fn alloc(&mut self, tenant: TenantId, bytes: u64) -> Result<AllocationId, BackendError> {
         self.current()?;
         if bytes == 0 {
@@ -285,6 +337,15 @@ impl ComputeBackend for NvidiaBackend {
         let mut count = job.elements;
         self.current()?;
         let start = Instant::now();
+        let mut begin = Event(ptr::null_mut());
+        let mut end = Event(ptr::null_mut());
+        // SAFETY: writable output handles; both events live through sync and are
+        // destroyed before the owning context. Default stream is our context's.
+        unsafe {
+            self.check(cuEventCreate(&mut begin.0, 0))?;
+            self.check(cuEventCreate(&mut end.0, 0))?;
+            self.check(cuEventRecord(begin.0, ptr::null_mut()))?;
+        }
         let mut params = [
             (&mut left as *mut u64).cast::<c_void>(),
             (&mut right as *mut u64).cast(),
@@ -309,22 +370,51 @@ impl ComputeBackend for NvidiaBackend {
                 ptr::null_mut(),
             )
         })?;
+        // SAFETY: end event is valid and recorded after the bounded kernel.
+        self.check(unsafe { cuEventRecord(end.0, ptr::null_mut()) })?;
         self.sync()?;
+        let mut milliseconds = 0f32;
+        // SAFETY: both events are complete; output is valid writable f32 storage.
+        self.check(unsafe { cuEventElapsedTime(&mut milliseconds, begin.0, end.0) })?;
         Ok(ComputeCompletion {
             elements: count,
             host_elapsed_ns: start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
+            device_elapsed_ns: Some((f64::from(milliseconds) * 1_000_000.0).max(0.0).round() as u64),
         })
     }
 }
 
 impl Drop for NvidiaBackend {
     fn drop(&mut self) {
-        // SAFETY: self uniquely owns this context. Destruction releases its
-        // resources; it is NOT evidence of clearing inaccessible GPU state.
-        // No automatic retry or new admission is attempted after failure.
-        unsafe {
-            let _ = cuCtxSetCurrent(self.context);
-            let _ = cuCtxDestroy_v2(self.context);
-        }
+        let _ = self.close();
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    #[test]
+    #[ignore = "explicit GPU test: requires CUDA device access"]
+    fn injected_status_latches_and_explicit_teardown_allows_fresh_context() {
+        let mut backend = NvidiaBackend::new(0, 1024).unwrap();
+        let id = backend.alloc(TenantId(1), 8).unwrap();
+        backend.scrub(TenantId(1), id).unwrap();
+        // Inject at the CUDA-result boundary, without destabilizing the host GPU.
+        assert!(backend.check(999).is_err());
+        assert!(!backend.is_healthy());
+        assert!(backend.alloc(TenantId(2), 8).is_err());
+        assert!(backend.scrub(TenantId(1), id).is_err());
+        assert!(backend.free(TenantId(1), id).is_err());
+        assert_eq!(backend.query().allocated_memory_bytes, 8);
+        backend.close().unwrap();
+        assert_eq!(backend.query().allocated_memory_bytes, 0);
+        assert!(backend.alloc(TenantId(1), 8).is_err());
+        let mut fresh = NvidiaBackend::new(0, 1024).unwrap();
+        assert_eq!(fresh.query().allocated_memory_bytes, 0);
+        let fresh_id = fresh.alloc(TenantId(2), 8).unwrap();
+        fresh.scrub(TenantId(2), fresh_id).unwrap();
+        assert_eq!(fresh.read(TenantId(2), fresh_id, 0, 8).unwrap(), vec![0; 8]);
+        fresh.free(TenantId(2), fresh_id).unwrap();
+        fresh.close().unwrap();
     }
 }

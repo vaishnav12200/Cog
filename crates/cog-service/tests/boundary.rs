@@ -16,6 +16,7 @@ fn tenant() -> Tenant {
             max_memory_bytes: 8,
             max_requests: 3,
             max_kernel_ns_per_request: 1,
+            max_compute_elements_per_request: 1024,
         },
     }
 }
@@ -95,10 +96,10 @@ fn unknown_revoked_and_duplicate_workers_are_rejected() {
 #[test]
 fn malformed_identity_fields_oversized_and_replayed_frames_close_session() {
     let frames = [
-        br#"{"version":1,"sequence":1,"tenant_id":2,"request":"Query"}"#.to_vec(),
-        br#"{"version":1,"sequence":1,"request":{"Allocate":{"bytes":8,"policy":{}}}}"#.to_vec(),
-        br#"{"version":2,"sequence":1,"request":"Query"}"#.to_vec(),
-        br#"{"version":1,"sequence":2,"request":"Query"}"#.to_vec(),
+        br#"{"version":2,"sequence":1,"tenant_id":2,"request":"Query"}"#.to_vec(),
+        br#"{"version":2,"sequence":1,"request":{"Allocate":{"bytes":8,"policy":{}}}}"#.to_vec(),
+        br#"{"version":3,"sequence":1,"request":"Query"}"#.to_vec(),
+        br#"{"version":2,"sequence":2,"request":"Query"}"#.to_vec(),
     ];
     for body in frames {
         let service = Service::new(MockBackend::new(16), Limits::default()).unwrap();

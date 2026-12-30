@@ -22,6 +22,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             max_memory_bytes: 1024,
             max_requests: 100,
             max_kernel_ns_per_request: 1_000_000,
+            max_compute_elements_per_request: 1024,
         },
     };
     let tenant_b = Tenant {
@@ -31,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             max_memory_bytes: 1024,
             max_requests: 100,
             max_kernel_ns_per_request: 1_000_000,
+            max_compute_elements_per_request: 1024,
         },
     };
 

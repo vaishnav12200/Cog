@@ -14,6 +14,7 @@ fn tenant() -> Tenant {
             max_memory_bytes: 0,
             max_requests: u64::MAX,
             max_kernel_ns_per_request: u64::MAX,
+            max_compute_elements_per_request: 1024,
         },
     }
 }

@@ -1,0 +1,43 @@
+{
+  "capacity_bytes": 2048,
+  "frame_timeout_ms": 1000,
+  "session_lifetime_ms": 10000,
+  "tenants": [
+    {
+      "id": 1,
+      "policy": {
+        "allowed_operations": [
+          "Allocate",
+          "Write",
+          "Read",
+          "Compute",
+          "Query"
+        ]
+      },
+      "quota": {
+        "max_memory_bytes": 1024,
+        "max_requests": 16,
+        "max_kernel_ns_per_request": 1000,
+        "max_compute_elements_per_request": 1024
+      }
+    },
+    {
+      "id": 2,
+      "policy": {
+        "allowed_operations": [
+          "Allocate",
+          "Write",
+          "Read",
+          "Compute",
+          "Query"
+        ]
+      },
+      "quota": {
+        "max_memory_bytes": 1024,
+        "max_requests": 16,
+        "max_kernel_ns_per_request": 1000,
+        "max_compute_elements_per_request": 1024
+      }
+    }
+  ]
+}

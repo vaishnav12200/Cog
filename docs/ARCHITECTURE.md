@@ -2,7 +2,7 @@
 
 ## Milestone 1 boundary
 
-COG is a userspace Linux runtime design, not a new kernel. The first milestone builds a Rust workspace around a mock backend so policy, accounting, and scheduling behavior can be exercised without a GPU. The default mock backend does not open a GPU device or call a vendor driver. The experimental Stage 2 `cog-nvidia` backend does so only when explicitly enabled; it is not wired into the tenant service yet. Stage 1 adds the Unix-socket service and bubblewrap supervisor described in [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md).
+COG is a userspace Linux runtime design, not a new kernel. The first milestone builds a Rust workspace around a mock backend so policy, accounting, and scheduling behavior can be exercised without a GPU. The default mock backend does not open a GPU device or call a vendor driver. The experimental Stage 2 `cog-nvidia` backend does so only when explicitly enabled; it is exposed through protocol v2 fixed compute when explicitly enabled. Stage 1 adds the Unix-socket service and bubblewrap supervisor described in [SERVICE_PROTOCOL.md](SERVICE_PROTOCOL.md).
 
 ```text
 Tenant request

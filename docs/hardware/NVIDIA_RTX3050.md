@@ -1,6 +1,6 @@
 # Stage 2 first hardware slice: RTX 3050
 
-Status: in progress, 29 December 2026. The first CUDA allocation/transfer/clear/fixed-compute backend has passed an explicit hardware smoke test. Hardware compute is a trusted host API extension, not yet a tenant wire operation. The Stage 2 exit gate has not been met.
+Status: Stage 2 complete for the supported fixed-workload/fail-stop scope, 30 December 2026. The initial smoke implementation is now connected to the gateway and sandboxed client protocol. See [the acceptance report](STAGE2_ACCEPTANCE.md) for current results. Earlier observations below describe the first hardware slice.
 
 ## Observed platform
 
@@ -53,12 +53,6 @@ A second successful run additionally exercised direct backend foreign reads/writ
 
 Regression validation: `scripts/validate-stages.sh` passed all 40 workspace tests, formatting, all-feature Clippy, the configured sandboxed service demo, and cached dependency policy. Physical GPU execution remains the explicitly invoked smoke example, not an automatically skipped workspace test.
 
-## Next work before Stage 2 completion
+## Current completion
 
-1. Add a quota-controlled compute operation to the gateway and versioned tenant API, including health/capability reporting. The initial host-only ComputeBackend extension intentionally does not bypass policy on the wire.
-2. Run fixed GPU compute for two sandboxed clients through the service; preserve device denial in clients. Currently only the host hardware smoke executes CUDA.
-3. Instrument device completion timing and report work-unit overruns without claiming hardware preemption.
-4. Exercise native driver failure, unhealthy-state admission rejection, failed cleanup, context teardown, and restart recovery with an explicit no-replay policy.
-5. Publish repeated correctness/cleanup results and the two-client hardware acceptance report. Review the isolated FFI safety contract before stronger security claims.
-
-See [the CUDA safety contract](../../crates/cog-nvidia/SAFETY.md). Stage 0/1 validation remains the mock service baseline; hardware results must be interpreted separately.
+The gateway and protocol v2 now expose quota-controlled VectorAdd, health/capabilities, synchronized completion, CUDA-event timing, and budget-overrun reporting. Five fresh two-client service runs and an explicitly invoked injected-status recovery test passed. See [STAGE2_ACCEPTANCE.md](STAGE2_ACCEPTANCE.md) for evidence and fail-stop limitations.

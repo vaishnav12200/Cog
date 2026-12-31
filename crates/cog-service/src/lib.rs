@@ -4,6 +4,7 @@
 
 pub mod audit;
 pub mod config;
+pub mod profile;
 
 use cog_backend::GpuBackend;
 use cog_core::{CogError, Request, Response, Tenant};
@@ -60,6 +61,13 @@ fn invalid() -> io::Error {
 
 /// Read a length-prefixed JSON frame, rejecting oversized input before allocation.
 pub fn read_frame<T: DeserializeOwned>(reader: &mut impl Read) -> io::Result<T> {
+    read_frame_timed(reader, None)
+}
+fn read_frame_timed<T: DeserializeOwned>(
+    reader: &mut impl Read,
+    mut timing: Option<&mut profile::FrameTiming>,
+) -> io::Result<T> {
+    let start = timing.as_ref().map(|_| Instant::now());
     let mut header = [0; 4];
     reader.read_exact(&mut header)?;
     let len = u32::from_be_bytes(header) as usize;
@@ -68,18 +76,52 @@ pub fn read_frame<T: DeserializeOwned>(reader: &mut impl Read) -> io::Result<T> 
     }
     let mut body = vec![0; len];
     reader.read_exact(&mut body)?;
-    serde_json::from_slice(&body).map_err(|_| invalid())
+    if let Some(t) = timing.as_deref_mut() {
+        t.io_ns = profile::ns(start.unwrap());
+    }
+    let decode = timing.as_ref().map(|_| Instant::now());
+    let result = serde_json::from_slice(&body).map_err(|_| invalid());
+    if let Some(t) = timing {
+        t.codec_ns = profile::ns(decode.unwrap());
+    }
+    result
 }
 
 /// Write a bounded length-prefixed JSON frame.
 pub fn write_frame<T: Serialize>(writer: &mut impl Write, value: &T) -> io::Result<()> {
+    write_frame_timed(writer, value, None)
+}
+fn write_frame_timed<T: Serialize>(
+    writer: &mut impl Write,
+    value: &T,
+    mut timing: Option<&mut profile::FrameTiming>,
+) -> io::Result<()> {
+    let start = timing.as_ref().map(|_| Instant::now());
     let body = serde_json::to_vec(value).map_err(|_| invalid())?;
+    if let Some(t) = timing.as_deref_mut() {
+        t.codec_ns = profile::ns(start.unwrap());
+    }
+    let writing = timing.as_ref().map(|_| Instant::now());
     if body.is_empty() || body.len() > MAX_FRAME_BYTES {
         return Err(invalid());
     }
-    writer.write_all(&(body.len() as u32).to_be_bytes())?;
-    writer.write_all(&body)?;
-    writer.flush()
+    #[cfg(feature = "coalesced-frames")]
+    {
+        let mut frame = Vec::with_capacity(body.len() + 4);
+        frame.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        frame.extend_from_slice(&body);
+        writer.write_all(&frame)?;
+    }
+    #[cfg(not(feature = "coalesced-frames"))]
+    {
+        writer.write_all(&(body.len() as u32).to_be_bytes())?;
+        writer.write_all(&body)?;
+    }
+    writer.flush()?;
+    if let Some(t) = timing {
+        t.io_ns = profile::ns(writing.unwrap());
+    }
+    Ok(())
 }
 
 /// Sequential client: one outstanding request per connection.
@@ -99,16 +141,49 @@ impl<R: Read, W: Write> Client<R, W> {
     }
 
     pub fn request(&mut self, request: Request) -> io::Result<Result<Response, ErrorCode>> {
+        self.request_inner(request, None)
+    }
+    /// Profile a single request locally, without altering its wire bytes.
+    pub fn request_profiled(
+        &mut self,
+        request: Request,
+        origin: Instant,
+        session: u64,
+        tenant: u64,
+    ) -> io::Result<(Result<Response, ErrorCode>, profile::Record)> {
+        let mut record = profile::Record {
+            operation: Some(request.operation()),
+            role: "client",
+            session,
+            tenant,
+            started_ns: profile::ns(origin),
+            ..profile::Record::default()
+        };
+        let start = Instant::now();
+        let result = self.request_inner(request, Some(&mut record))?;
+        record.round_trip_ns = profile::ns(start);
+        record.finished_ns = profile::ns(origin);
+        Ok((result, record))
+    }
+    fn request_inner(
+        &mut self,
+        request: Request,
+        mut record: Option<&mut profile::Record>,
+    ) -> io::Result<Result<Response, ErrorCode>> {
         self.sequence = self.sequence.checked_add(1).ok_or_else(invalid)?;
-        write_frame(
+        if let Some(r) = record.as_deref_mut() {
+            r.sequence = self.sequence;
+        }
+        write_frame_timed(
             &mut self.writer,
             &Command {
                 version: VERSION,
                 sequence: self.sequence,
                 request,
             },
+            record.as_deref_mut().map(|r| &mut r.write),
         )?;
-        let reply: Reply = read_frame(&mut self.reader)?;
+        let reply: Reply = read_frame_timed(&mut self.reader, record.map(|r| &mut r.read))?;
         if reply.version != VERSION || reply.sequence != self.sequence {
             return Err(invalid());
         }
@@ -288,6 +363,21 @@ impl<B: GpuBackend> Service<B> {
     /// Serve a host-selected session until EOF, timeout, revocation or malformed
     /// input. Call once per session; workers never accept IDs from payloads.
     pub fn serve(&self, id: u64) -> io::Result<CleanupReport> {
+        self.serve_inner(id, None)
+    }
+    /// Capture host timings for a bounded range of request sequences.
+    pub fn serve_profiled(
+        &self,
+        id: u64,
+        capture: &mut profile::Capture,
+    ) -> io::Result<CleanupReport> {
+        self.serve_inner(id, Some(capture))
+    }
+    fn serve_inner(
+        &self,
+        id: u64,
+        mut capture: Option<&mut profile::Capture>,
+    ) -> io::Result<CleanupReport> {
         let (mut stream, expires, timeout, tenant_id) = {
             let mut inner = self.0.lock().map_err(|_| invalid())?;
             let timeout = inner.limits.frame_timeout;
@@ -302,10 +392,28 @@ impl<B: GpuBackend> Service<B> {
         let mut sequence = 0u64;
         while let Some(deadline) = Instant::now().checked_add(timeout) {
             let deadline = deadline.min(expires);
-            let command: Command = match read_frame(&mut DeadlineRead {
-                stream: &mut stream,
-                deadline,
-            }) {
+            let selected = capture
+                .as_ref()
+                .is_some_and(|c| c.selected(sequence.saturating_add(1)));
+            let mut record = profile::Record {
+                role: "server",
+                session: id,
+                tenant: tenant_id,
+                ..profile::Record::default()
+            };
+            if let Some(c) = capture.as_ref().filter(|_| selected) {
+                record.started_ns = profile::ns(c.origin);
+            }
+            let command: Command = match read_frame_timed(
+                &mut DeadlineRead {
+                    stream: &mut stream,
+                    deadline,
+                },
+                capture
+                    .as_ref()
+                    .filter(|_| selected)
+                    .map(|_| &mut record.read),
+            ) {
                 Ok(value) => value,
                 Err(error) => {
                     tracing::warn!(session = id, tenant = tenant_id, sequence, error_category = "transport_or_protocol", kind = ?error.kind(), "session input closed");
@@ -324,8 +432,13 @@ impl<B: GpuBackend> Service<B> {
                 break;
             }
             sequence = command.sequence;
+            record.sequence = sequence;
+            if let Some(c) = capture.as_ref().filter(|_| selected) {
+                record.decoded_ns = profile::ns(c.origin);
+            }
             let started = Instant::now();
             let operation = command.request.operation();
+            record.operation = Some(operation);
             if matches!(&command.request, Request::Read { len, .. } if *len > MAX_READ_BYTES) {
                 tracing::warn!(
                     session = id,
@@ -337,18 +450,40 @@ impl<B: GpuBackend> Service<B> {
                 );
                 break;
             }
+            let wait = capture
+                .as_ref()
+                .filter(|_| selected)
+                .map(|_| Instant::now());
             let result = {
                 let mut inner = self.0.lock().map_err(|_| invalid())?;
-                let session = inner.sessions.get(&id).ok_or_else(invalid)?;
-                if session.state != SessionState::Active || Instant::now() >= session.expires {
-                    Err(ErrorCode::Session)
-                } else {
-                    let tenant = session.tenant.clone();
-                    inner
-                        .gateway
-                        .handle(&tenant, command.request)
-                        .map_err(error_code)
+                let held = capture
+                    .as_ref()
+                    .filter(|_| selected)
+                    .map(|_| Instant::now());
+                if let Some(c) = capture.as_ref().filter(|_| selected) {
+                    record.lock_wait_ns = profile::ns(wait.unwrap());
+                    record.lock_acquired_ns = profile::ns(c.origin);
                 }
+                let gateway_start = capture
+                    .as_ref()
+                    .filter(|_| selected)
+                    .map(|_| Instant::now());
+                let session = inner.sessions.get(&id).ok_or_else(invalid)?;
+                let result =
+                    if session.state != SessionState::Active || Instant::now() >= session.expires {
+                        Err(ErrorCode::Session)
+                    } else {
+                        let tenant = session.tenant.clone();
+                        inner
+                            .gateway
+                            .handle(&tenant, command.request)
+                            .map_err(error_code)
+                    };
+                if selected {
+                    record.gateway_ns = profile::ns(gateway_start.unwrap());
+                    record.lock_hold_ns = profile::ns(held.unwrap());
+                }
+                result
             };
             tracing::info!(session = id, tenant = tenant_id, sequence, operation = ?operation,
                 decision = if result.is_ok() { "allow" } else { "deny" },
@@ -370,6 +505,15 @@ impl<B: GpuBackend> Service<B> {
                     "compute completed"
                 );
             }
+            if let Ok(Response::Computed {
+                host_elapsed_ns,
+                device_elapsed_ns,
+                ..
+            }) = &result
+            {
+                record.backend_host_ns = Some(*host_elapsed_ns);
+                record.device_ns = *device_elapsed_ns;
+            }
             let reply = Reply {
                 version: VERSION,
                 sequence,
@@ -378,16 +522,26 @@ impl<B: GpuBackend> Service<B> {
             let Some(deadline) = Instant::now().checked_add(timeout) else {
                 break;
             };
-            if write_frame(
+            if write_frame_timed(
                 &mut DeadlineWrite {
                     stream: &mut stream,
                     deadline: deadline.min(expires),
                 },
                 &reply,
+                capture
+                    .as_ref()
+                    .filter(|_| selected)
+                    .map(|_| &mut record.write),
             )
             .is_err()
             {
                 break;
+            }
+            if let Some(c) = capture.as_deref_mut() {
+                if selected {
+                    record.finished_ns = profile::ns(c.origin);
+                }
+                c.push(record);
             }
         }
         let mut inner = self.0.lock().map_err(|_| invalid())?;
@@ -447,5 +601,83 @@ impl Write for DeadlineWrite<'_> {
     }
     fn flush(&mut self) -> io::Result<()> {
         self.stream.flush()
+    }
+}
+
+#[cfg(test)]
+mod profiling_tests {
+    use super::*;
+    #[test]
+    fn profiling_preserves_client_wire_bytes_results_and_errors() {
+        for result in [Ok(Response::Complete), Err(ErrorCode::Policy)] {
+            let mut response = Vec::new();
+            write_frame(
+                &mut response,
+                &Reply {
+                    version: VERSION,
+                    sequence: 1,
+                    result: result.clone(),
+                },
+            )
+            .unwrap();
+            let mut normal = Client::new(std::io::Cursor::new(response.clone()), Vec::new());
+            let mut timed = Client::new(std::io::Cursor::new(response), Vec::new());
+            assert_eq!(normal.request(Request::Query).unwrap(), result);
+            let (actual, record) = timed
+                .request_profiled(Request::Query, Instant::now(), 1, 1)
+                .unwrap();
+            assert_eq!(actual, result);
+            assert_eq!(normal.writer, timed.writer);
+            assert_eq!(record.sequence, 1);
+            assert!(record.finished_ns >= record.started_ns);
+        }
+    }
+}
+
+#[cfg(test)]
+mod frame_write_tests {
+    use super::*;
+    struct PartialWriter {
+        bytes: Vec<u8>,
+        fail_after: usize,
+    }
+    impl Write for PartialWriter {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            if self.bytes.len() >= self.fail_after {
+                return Err(io::Error::new(io::ErrorKind::BrokenPipe, "test"));
+            }
+            let len = data.len().min(1);
+            self.bytes.extend_from_slice(&data[..len]);
+            Ok(len)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    #[test]
+    fn wire_format_and_partial_writes_are_identical() {
+        let command = Command {
+            version: VERSION,
+            sequence: 1,
+            request: Request::Query,
+        };
+        let body = br#"{"version":2,"sequence":1,"request":"Query"}"#;
+        let mut expected = (body.len() as u32).to_be_bytes().to_vec();
+        expected.extend_from_slice(body);
+        let mut writer = PartialWriter {
+            bytes: Vec::new(),
+            fail_after: usize::MAX,
+        };
+        write_frame(&mut writer, &command).unwrap();
+        assert_eq!(writer.bytes, expected);
+        let mut broken = PartialWriter {
+            bytes: Vec::new(),
+            fail_after: 3,
+        };
+        assert!(write_frame(&mut broken, &command).is_err());
+        assert_eq!(broken.bytes, expected[..3]);
+        let mut output = Vec::new();
+        assert!(write_frame(&mut output, &"X".repeat(MAX_FRAME_BYTES)).is_err());
+        assert!(output.is_empty());
     }
 }

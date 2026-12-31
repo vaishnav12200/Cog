@@ -1,0 +1,331 @@
+{
+  "status": "preliminary_not_release_evidence",
+  "utc": "2026-12-30T17:00:39.656563+00:00",
+  "commit": "329ef715dc24bd52145184bf1f10204166404080adffa747d273fbda0e0d1b85",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "cpu": "AMD Ryzen 5 7235HS",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "samples": 1000,
+  "warmup": 100,
+  "build": "release",
+  "audit_subscriber": "none",
+  "transport": "unix_socket_threads_without_sandbox",
+  "comparisons": [
+    {
+      "elements": [
+        65536
+      ],
+      "profiled": false,
+      "direct_median_jobs_s": 37248.840290016684,
+      "socket_median_jobs_s": 16912.60680193313,
+      "throughput_loss_fraction": 0.545956151379403,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.3942826282211227
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.5028578977083044
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.640872820084275
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.6587434426708206
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.5073875772470688
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.5955585481908168
+        }
+      ]
+    },
+    {
+      "elements": [
+        65536
+      ],
+      "profiled": true,
+      "direct_median_jobs_s": 34822.995784475075,
+      "socket_median_jobs_s": 17312.384784299014,
+      "throughput_loss_fraction": 0.5028461970518547,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.503331139653784
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.4549433734150061
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.6440637391501041
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.5728001814491682
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.4306725330342491
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.5496793973625911
+        }
+      ]
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "profiled": false,
+      "direct_median_jobs_s": 38018.6148306496,
+      "socket_median_jobs_s": 22690.75922930525,
+      "throughput_loss_fraction": 0.4031671240422847,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.03397868437796647
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.4503188634299711
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.37496994237336767
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.39568851715084374
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.39833291422562456
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.32432512632714006
+        }
+      ]
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "profiled": true,
+      "direct_median_jobs_s": 37889.57378110825,
+      "socket_median_jobs_s": 23290.5070114105,
+      "throughput_loss_fraction": 0.38530564777629794,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.32546514783328184
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.33436161223303085
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.3488731568353084
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.2187646442152521
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.548470417030591
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.4194096593959262
+        }
+      ]
+    }
+  ],
+  "phase_medians": [
+    {
+      "elements": [
+        65536
+      ],
+      "tenant": 0,
+      "role": "client",
+      "median_ns": {
+        "lock_wait_ns": 0.0,
+        "lock_hold_ns": 0.0,
+        "gateway_ns": 0.0,
+        "round_trip_ns": 51472.0,
+        "read_codec_ns": 791.0,
+        "read_io_ns": 46252.0,
+        "write_codec_ns": 321.0,
+        "write_io_ns": 3782.0
+      }
+    },
+    {
+      "elements": [
+        65536
+      ],
+      "tenant": 0,
+      "role": "server",
+      "median_ns": {
+        "lock_wait_ns": 70.0,
+        "lock_hold_ns": 25979.0,
+        "gateway_ns": 25833.5,
+        "round_trip_ns": 0.0,
+        "read_codec_ns": 811.0,
+        "read_io_ns": 16381.0,
+        "write_codec_ns": 932.0,
+        "write_io_ns": 7344.0
+      }
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "tenant": 0,
+      "role": "client",
+      "median_ns": {
+        "lock_wait_ns": 0.0,
+        "lock_hold_ns": 0.0,
+        "gateway_ns": 0.0,
+        "round_trip_ns": 69406.0,
+        "read_codec_ns": 601.0,
+        "read_io_ns": 64121.0,
+        "write_codec_ns": 310.5,
+        "write_io_ns": 3757.0
+      }
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "tenant": 0,
+      "role": "server",
+      "median_ns": {
+        "lock_wait_ns": 13230.0,
+        "lock_hold_ns": 29951.0,
+        "gateway_ns": 29756.0,
+        "round_trip_ns": 0.0,
+        "read_codec_ns": 972.0,
+        "read_io_ns": 16942.0,
+        "write_codec_ns": 901.5,
+        "write_io_ns": 6898.0
+      }
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "tenant": 1,
+      "role": "client",
+      "median_ns": {
+        "lock_wait_ns": 0.0,
+        "lock_hold_ns": 0.0,
+        "gateway_ns": 0.0,
+        "round_trip_ns": 69075.0,
+        "read_codec_ns": 726.0,
+        "read_io_ns": 63765.0,
+        "write_codec_ns": 340.0,
+        "write_io_ns": 4163.0
+      }
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "tenant": 1,
+      "role": "server",
+      "median_ns": {
+        "lock_wait_ns": 12689.0,
+        "lock_hold_ns": 29205.0,
+        "gateway_ns": 29029.5,
+        "round_trip_ns": 0.0,
+        "read_codec_ns": 901.5,
+        "read_io_ns": 17187.5,
+        "write_codec_ns": 891.0,
+        "write_io_ns": 6963.0
+      }
+    }
+  ],
+  "profiling_overhead": [
+    {
+      "elements": [
+        65536
+      ],
+      "mode": "direct",
+      "profiling_throughput_change_fraction": -0.0651253699888148
+    },
+    {
+      "elements": [
+        65536
+      ],
+      "mode": "unix_socket_threads",
+      "profiling_throughput_change_fraction": 0.023637868901451142
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "mode": "direct",
+      "profiling_throughput_change_fraction": -0.0033941544192537254
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "mode": "unix_socket_threads",
+      "profiling_throughput_change_fraction": 0.026431366885717456
+    }
+  ],
+  "balanced": true,
+  "profile_every": 16,
+  "profile_capacity": 4096,
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB"
+}

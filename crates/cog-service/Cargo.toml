@@ -22,3 +22,5 @@ tempfile = "3"
 
 [features]
 cuda = ["dep:cog-nvidia", "cog-nvidia/cuda"]
+# Experimental framing implementation; wire bytes and size limits are identical.
+coalesced-frames = []

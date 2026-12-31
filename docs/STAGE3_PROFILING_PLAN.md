@@ -1,6 +1,6 @@
 # Next step: attribute the Stage 3 performance gap
 
-Status: implementation plan, 30 December 2026. This plan does not change the 15% throughput-loss gate or claim a proven cause for the preliminary 28.4% / 49.3% losses. Preserve the original evidence under `docs/benchmarks/stage3-initial/` unchanged.
+Status: first profiling change implemented and framing candidate tested, 30 December 2026. See [STAGE3_PROFILE_REPORT.md](STAGE3_PROFILE_REPORT.md) for results and remaining A/B/process validation. This plan does not change the 15% throughput-loss gate or claim a proven cause for the preliminary 28.4% / 49.3% losses. Preserve the original evidence under `docs/benchmarks/stage3-initial/` unchanged.
 
 ## First change: diagnostic timings and controlled comparisons
 

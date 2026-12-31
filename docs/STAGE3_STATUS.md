@@ -2,6 +2,10 @@
 
 Status: started, 30 December 2026. Stage 3 is not complete and the private beta is not ready. Initial performance measurements miss the roadmap's 15% throughput-loss target. No 24-hour reliability run has been started or completed.
 
+## Profiling follow-up
+
+Bounded optional phase profiling, strict client/server sequence joins, six-pair balanced comparisons, and a one-in-16 sampled hardware run are implemented. A single-frame-write candidate is available behind the `coalesced-frames` feature, disabled by default. It reduced measured write phases but has not established the 15% end-to-end gate. See [the profiling report](STAGE3_PROFILE_REPORT.md) for raw evidence, perturbation, variation and next decisions.
+
 ## Implemented first slice
 
 `cog-measure` compares the identical fixed u32 vector-add backend operation invoked directly and through the real Unix-socket service. It supports mock and explicit CUDA execution, five repeats, configurable warm-up/sample counts, and one-client and mixed-size two-client workloads. It checks output bytes, completion counts, and allocation cleanup. Per-tenant p50/p95/p99/max latencies and sorted sample durations are preserved in JSON lines. CUDA requests never silently fall back to mock.

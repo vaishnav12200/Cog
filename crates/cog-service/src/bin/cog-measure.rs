@@ -2,7 +2,10 @@
 //! Initial measurement layer: real Unix socket clients in threads, no sandbox.
 use cog_backend::{GpuBackend, MockBackend, VectorAdd};
 use cog_core::{AllocationId, Operation, Policy, Quota, Request, Response, Tenant, TenantId};
-use cog_service::{Client, Limits, Service};
+use cog_service::{
+    profile::{Capture, Record},
+    Client, Limits, Service,
+};
 use serde::Serialize;
 use std::{
     io,
@@ -10,6 +13,12 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+#[derive(Clone, Copy)]
+struct ProfileSettings {
+    every: u64,
+    capacity: usize,
+}
 
 #[derive(Serialize)]
 struct TenantResult {
@@ -35,6 +44,10 @@ struct Report {
     tenants: Vec<TenantResult>,
     cleanup_ok: bool,
     audit_subscriber: &'static str,
+    profiled: bool,
+    profile_order: &'static str,
+    pair_order: &'static str,
+    profiles: Vec<Capture>,
 }
 fn ns(start: Instant) -> u64 {
     start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
@@ -88,6 +101,8 @@ fn direct<B: GpuBackend>(
     warmup: usize,
     samples: usize,
     repeat: usize,
+    profiling: bool,
+    settings: ProfileSettings,
 ) -> io::Result<Report> {
     let name = backend.query().name;
     let mut jobs = Vec::new();
@@ -123,12 +138,38 @@ fn direct<B: GpuBackend>(
         }
     }
     let mut latencies = vec![Vec::with_capacity(samples); sizes.len()];
+    let origin = Instant::now();
+    let mut profiles = if profiling {
+        (0..sizes.len())
+            .map(|_| Capture::new(origin, 1, samples as u64, settings.capacity, settings.every))
+            .collect::<io::Result<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
     let started = Instant::now();
-    for _ in 0..samples {
+    for sample in 0..samples {
         for (i, &(owner, job)) in jobs.iter().enumerate() {
+            let selected = profiling && profiles[i].selected(sample as u64 + 1);
+            let offset = if selected { ns(origin) } else { 0 };
             let start = Instant::now();
-            backend.compute(owner, job).map_err(io::Error::other)?;
-            latencies[i].push(ns(start));
+            let completion = backend.compute(owner, job).map_err(io::Error::other)?;
+            let duration = ns(start);
+            latencies[i].push(duration);
+            if profiling {
+                profiles[i].push(Record {
+                    operation: Some(Operation::Compute),
+                    role: "direct",
+                    session: i as u64 + 1,
+                    tenant: owner.0,
+                    sequence: sample as u64 + 1,
+                    started_ns: offset,
+                    finished_ns: if selected { ns(origin) } else { 0 },
+                    round_trip_ns: duration,
+                    backend_host_ns: Some(completion.host_elapsed_ns),
+                    device_ns: completion.device_elapsed_ns,
+                    ..Record::default()
+                });
+            }
         }
     }
     let elapsed = ns(started);
@@ -164,6 +205,10 @@ fn direct<B: GpuBackend>(
             .collect(),
         cleanup_ok,
         audit_subscriber: "none",
+        profiled: profiling,
+        profile_order: "off_first",
+        pair_order: "direct_first",
+        profiles,
     })
 }
 fn rpc<R: io::Read, W: io::Write>(
@@ -187,6 +232,8 @@ fn ipc<B: GpuBackend + Send + 'static>(
     warmup: usize,
     samples: usize,
     repeat: usize,
+    profiling: bool,
+    settings: ProfileSettings,
 ) -> io::Result<Report> {
     let name = backend.query().name;
     let service = Service::new(
@@ -196,6 +243,7 @@ fn ipc<B: GpuBackend + Send + 'static>(
             ..Limits::default()
         },
     )?;
+    let origin = Instant::now();
     let (ready_tx, ready_rx) = mpsc::channel();
     let mut starts = Vec::new();
     let mut verifies = Vec::new();
@@ -204,13 +252,28 @@ fn ipc<B: GpuBackend + Send + 'static>(
     for (i, &elements) in sizes.iter().enumerate() {
         let (id, socket) = service.register(tenant(i, elements, warmup + samples))?;
         let service = service.clone();
-        servers.push(thread::spawn(move || service.serve(id)));
+        let first = 4 + 2 * (u64::from(elements) * 4).div_ceil(4096) + warmup as u64;
+        servers.push(thread::spawn(move || {
+            let mut capture = Capture::new(
+                origin,
+                first,
+                first + samples as u64 - 1,
+                if profiling { settings.capacity } else { 0 },
+                settings.every,
+            )?;
+            let report = if profiling {
+                service.serve_profiled(id, &mut capture)
+            } else {
+                service.serve(id)
+            }?;
+            Ok::<_, io::Error>((report, capture))
+        }));
         let ready = ready_tx.clone();
         let (start_tx, start_rx) = mpsc::channel();
         starts.push(start_tx);
         let (verify_tx, verify_rx) = mpsc::channel::<()>();
         verifies.push(verify_tx);
-        clients.push(thread::spawn(move||->io::Result<(TenantResult,u64)> {
+        clients.push(thread::spawn(move||->io::Result<(TenantResult,u64,Capture)> {
             let mut client=Client::new(socket.try_clone()?,socket);
             let mut ids=Vec::new();
             for _ in 0..3 { ids.push(allocated(rpc(&mut client,Request::Allocate{bytes:u64::from(elements)*4})?)?); }
@@ -222,11 +285,22 @@ fn ipc<B: GpuBackend + Send + 'static>(
             }
             let request=Request::VectorAdd{left:ids[0],right:ids[1],output:ids[2],elements};
             for _ in 0..warmup { rpc(&mut client,request.clone())?; }
+            let mut capture=Capture::new(origin,first,first+samples as u64-1,if profiling {settings.capacity} else {0},settings.every)?;
+            let mut latencies=Vec::with_capacity(samples);
             ready.send(()).map_err(|_|error("coordinator closed"))?;
-            let start:Instant=start_rx.recv_timeout(Duration::from_secs(30)).map_err(io::Error::other)?; let mut latencies=Vec::with_capacity(samples);
-            for _ in 0..samples {
+            let start:Instant=start_rx.recv_timeout(Duration::from_secs(30)).map_err(io::Error::other)?;
+            for sample in 0..samples {
                 let request_start=Instant::now();
-                if !matches!(rpc(&mut client,request.clone())?,Response::Computed{elements:actual,..} if actual==elements) { return Err(error("unexpected compute response")); }
+                let response=if profiling && capture.selected(first+sample as u64) {
+                    let (response,record)=client.request_profiled(request.clone(),origin,id,i as u64)?;
+                    capture.push(record);
+                    response.map_err(|_|error("profiled compute failed"))?
+                } else {
+                    let response=rpc(&mut client,request.clone())?;
+                    if profiling { capture.push(Record{sequence:first+sample as u64,..Record::default()}); }
+                    response
+                };
+                if !matches!(response,Response::Computed{elements:actual,..} if actual==elements) { return Err(error("unexpected compute response")); }
                 latencies.push(ns(request_start));
             }
             let elapsed=ns(start);
@@ -236,7 +310,7 @@ fn ipc<B: GpuBackend + Send + 'static>(
                 let len=(u64::from(elements)*4-offset).min(4096);
                 match rpc(&mut client,Request::Read{allocation:ids[2],offset,len})? { Response::Data{bytes}=>check(&bytes)?, _=>return Err(error("expected readback")) }
             }
-            Ok((result(i,elements,latencies),elapsed))
+            Ok((result(i,elements,latencies),elapsed,capture))
         }));
     }
     drop(ready_tx);
@@ -281,14 +355,21 @@ fn ipc<B: GpuBackend + Send + 'static>(
             .map_err(|_| error("client stopped before verification"))?;
     }
     let mut rows = Vec::new();
+    let mut profiles = Vec::new();
     let mut elapsed = 0;
     for client in clients {
-        let (row, time) = client.join().map_err(|_| error("client panic"))??;
+        let (row, time, capture) = client.join().map_err(|_| error("client panic"))??;
+        if profiling {
+            profiles.push(capture);
+        }
         rows.push(row);
         elapsed = elapsed.max(time);
     }
     for server in servers {
-        let report = server.join().map_err(|_| error("server panic"))??;
+        let (report, capture) = server.join().map_err(|_| error("server panic"))??;
+        if profiling {
+            profiles.push(capture);
+        }
         if report.remaining_bytes != 0 || !report.failures.is_empty() {
             return Err(error("IPC cleanup failed"));
         }
@@ -307,21 +388,90 @@ fn ipc<B: GpuBackend + Send + 'static>(
         tenants: rows,
         cleanup_ok: true,
         audit_subscriber: "none",
+        profiled: profiling,
+        profile_order: "off_first",
+        pair_order: "direct_first",
+        profiles,
     })
 }
 fn run<B: GpuBackend + Send + 'static>(
     factory: impl Fn() -> io::Result<B>,
     samples: usize,
     warmup: usize,
+    balanced: bool,
+    settings: ProfileSettings,
 ) -> io::Result<()> {
-    for repeat in 0..5 {
+    for repeat in 0..if balanced { 6 } else { 5 } {
         for sizes in [&[65536][..], &[32, 65536][..]] {
-            for report in [
-                direct(factory()?, sizes, warmup, samples, repeat)?,
-                ipc(factory()?, sizes, warmup, samples, repeat)?,
-            ] {
-                serde_json::to_writer(io::stdout().lock(), &report)?;
-                println!();
+            let modes = if balanced {
+                if matches!(repeat % 6, 1 | 2 | 5) {
+                    vec![true, false]
+                } else {
+                    vec![false, true]
+                }
+            } else {
+                vec![false]
+            };
+            for profiling in modes {
+                let socket_first = balanced && repeat % 2 == 1;
+                let mut reports = if socket_first {
+                    vec![
+                        ipc(
+                            factory()?,
+                            sizes,
+                            warmup,
+                            samples,
+                            repeat,
+                            profiling,
+                            settings,
+                        )?,
+                        direct(
+                            factory()?,
+                            sizes,
+                            warmup,
+                            samples,
+                            repeat,
+                            profiling,
+                            settings,
+                        )?,
+                    ]
+                } else {
+                    vec![
+                        direct(
+                            factory()?,
+                            sizes,
+                            warmup,
+                            samples,
+                            repeat,
+                            profiling,
+                            settings,
+                        )?,
+                        ipc(
+                            factory()?,
+                            sizes,
+                            warmup,
+                            samples,
+                            repeat,
+                            profiling,
+                            settings,
+                        )?,
+                    ]
+                };
+                for report in &mut reports {
+                    report.schema = 2;
+                    report.profile_order = if balanced && matches!(repeat % 6, 1 | 2 | 5) {
+                        "on_first"
+                    } else {
+                        "off_first"
+                    };
+                    report.pair_order = if socket_first {
+                        "socket_first"
+                    } else {
+                        "direct_first"
+                    };
+                    serde_json::to_writer(io::stdout().lock(), &report)?;
+                    println!();
+                }
             }
         }
     }
@@ -332,10 +482,30 @@ fn main() -> io::Result<()> {
     let mut samples = 100usize;
     let mut warmup = 10usize;
     let mut cuda = false;
+    let mut balanced = false;
+    let mut settings = ProfileSettings {
+        every: 1,
+        capacity: 4096,
+    };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--cuda" => cuda = true,
+            "--balanced" => balanced = true,
+            "--profile-every" => {
+                settings.every = args
+                    .next()
+                    .ok_or_else(|| error("missing profile rate"))?
+                    .parse()
+                    .map_err(io::Error::other)?
+            }
+            "--profile-capacity" => {
+                settings.capacity = args
+                    .next()
+                    .ok_or_else(|| error("missing profile capacity"))?
+                    .parse()
+                    .map_err(io::Error::other)?
+            }
             "--samples" => {
                 samples = args
                     .next()
@@ -353,7 +523,12 @@ fn main() -> io::Result<()> {
             _ => return Err(error("unknown option")),
         }
     }
-    if !(1..=10000).contains(&samples) || warmup > 1000 {
+    if !(1..=10000).contains(&samples)
+        || warmup > 1000
+        || settings.every == 0
+        || settings.capacity == 0
+        || settings.capacity > 4096
+    {
         return Err(error("samples must be 1..10000; warmup <=1000"));
     }
     if cuda {
@@ -362,9 +537,17 @@ fn main() -> io::Result<()> {
             || cog_nvidia::NvidiaBackend::new(0, 2 * 1024 * 1024).map_err(io::Error::other),
             samples,
             warmup,
+            balanced,
+            settings,
         );
         #[cfg(not(feature = "cuda"))]
         return Err(error("CUDA requested but feature not enabled"));
     }
-    run(|| Ok(MockBackend::new(2 * 1024 * 1024)), samples, warmup)
+    run(
+        || Ok(MockBackend::new(2 * 1024 * 1024)),
+        samples,
+        warmup,
+        balanced,
+        settings,
+    )
 }

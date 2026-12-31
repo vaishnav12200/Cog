@@ -291,3 +291,119 @@ fn incomplete_frame_times_out_without_waiting_for_disconnect() {
     assert_eq!(service.state(id).unwrap(), SessionState::Closed);
     assert_eq!(socket.read(&mut [0]).unwrap(), 0);
 }
+
+#[test]
+fn profiled_dispatch_captures_backend_hold_and_keeps_sessions_serial() {
+    use cog_backend::{BackendError, BackendInfo, GpuBackend};
+    use cog_service::profile::Capture;
+    use std::sync::mpsc;
+    struct Blocking {
+        inner: MockBackend,
+        entered: mpsc::Sender<()>,
+        release: mpsc::Receiver<()>,
+        first: bool,
+    }
+    impl GpuBackend for Blocking {
+        fn alloc(&mut self, t: TenantId, n: u64) -> Result<cog_core::AllocationId, BackendError> {
+            self.inner.alloc(t, n)
+        }
+        fn scrub(&mut self, t: TenantId, a: cog_core::AllocationId) -> Result<(), BackendError> {
+            self.inner.scrub(t, a)
+        }
+        fn free(&mut self, t: TenantId, a: cog_core::AllocationId) -> Result<(), BackendError> {
+            self.inner.free(t, a)
+        }
+        fn read(
+            &self,
+            t: TenantId,
+            a: cog_core::AllocationId,
+            o: u64,
+            n: u64,
+        ) -> Result<Vec<u8>, BackendError> {
+            self.inner.read(t, a, o, n)
+        }
+        fn write(
+            &mut self,
+            t: TenantId,
+            a: cog_core::AllocationId,
+            o: u64,
+            d: &[u8],
+        ) -> Result<(), BackendError> {
+            self.inner.write(t, a, o, d)
+        }
+        fn query(&self) -> BackendInfo {
+            self.inner.query()
+        }
+        fn launch(&mut self, t: TenantId, n: u64) -> Result<(), BackendError> {
+            if self.first {
+                self.first = false;
+                self.entered.send(()).unwrap();
+                self.release.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            self.inner.launch(t, n)
+        }
+    }
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let service = Service::new(
+        Blocking {
+            inner: MockBackend::new(16),
+            entered: entered_tx,
+            release: release_rx,
+            first: true,
+        },
+        Limits::default(),
+    )
+    .unwrap();
+    let mut workers = Vec::new();
+    let mut peers = Vec::new();
+    let origin = std::time::Instant::now();
+    for i in 1..=2 {
+        let mut t = tenant();
+        t.id = TenantId(i);
+        t.policy.allowed_operations.insert(Operation::Launch);
+        let (id, socket) = service.register(t).unwrap();
+        peers.push(socket);
+        let service = service.clone();
+        workers.push(thread::spawn(move || {
+            let mut capture = Capture::new(origin, 1, 1, 1, 1).unwrap();
+            let report = service.serve_profiled(id, &mut capture).unwrap();
+            assert_eq!(report.remaining_bytes, 0);
+            capture
+        }));
+    }
+    write_frame(
+        &mut peers[0],
+        &Command {
+            version: VERSION,
+            sequence: 1,
+            request: Request::Launch { work_ns: 1 },
+        },
+    )
+    .unwrap();
+    entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    write_frame(
+        &mut peers[1],
+        &Command {
+            version: VERSION,
+            sequence: 1,
+            request: Request::Launch { work_ns: 1 },
+        },
+    )
+    .unwrap();
+    release_tx.send(()).unwrap();
+    for peer in &mut peers {
+        let reply: Reply = read_frame(peer).unwrap();
+        assert_eq!(reply.result, Ok(Response::Launched { elapsed_ns: 1 }));
+    }
+    drop(peers);
+    let captures: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
+    let first = &captures[0].records()[0];
+    let second = &captures[1].records()[0];
+    assert!(first.lock_hold_ns >= first.gateway_ns);
+    assert!(second.lock_acquired_ns >= first.lock_acquired_ns + first.gateway_ns);
+    assert!(first.finished_ns >= first.decoded_ns);
+    assert!(second.finished_ns >= second.decoded_ns);
+    service.shutdown().unwrap();
+    service.finalize().unwrap();
+}

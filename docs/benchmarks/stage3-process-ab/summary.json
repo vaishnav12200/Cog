@@ -1,0 +1,1125 @@
+{
+  "status": "diagnostic_not_release_acceptance",
+  "utc": "2026-12-31T10:38:02.223000+00:00",
+  "commit": "ca9eccd28328f42ed0097fa8873440f936289635d3e78c5e1df3981d6c537f1d",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "pairs": 6,
+  "samples": 100,
+  "warmup": 20,
+  "binaries": {
+    "split": {
+      "path": "/home/vaishnavkm/Projects/OPENS/Cog/target/stage3-process-ab/cog-measure-split",
+      "sha256": "985eaa7b08e31f1b5989f13f9c5f03fde8c9f89dfd28dd63236203107ef331a8",
+      "features": [
+        "cuda"
+      ]
+    },
+    "coalesced": {
+      "path": "/home/vaishnavkm/Projects/OPENS/Cog/target/stage3-process-ab/cog-measure-coalesced",
+      "sha256": "213eb1a807fb7f984525026afe38b148e2459fbc0965fbc9045f1f2224ee18db",
+      "features": [
+        "cuda",
+        "coalesced-frames"
+      ]
+    }
+  },
+  "transport": "sandboxed_processes",
+  "audit_subscriber": "json_stderr",
+  "trials": [
+    {
+      "pair": 0,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "split",
+      "file": "pair-00-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n210 MHz, 405 MHz, 43.34, P8",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.06, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 23243.797450759757,
+          "socket_median_jobs_s": 1236.10873366198,
+          "throughput_loss_fraction": 0.9468198457553856,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9757048048691997
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.94357449404084
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9712305516029334
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9468198457553856
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.947846760309475
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 40250.76224881009,
+          "socket_median_jobs_s": 1445.2331603690332,
+          "throughput_loss_fraction": 0.9640942660555016,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9715658179956459
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.964224579857255
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.938056877034211
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9669998717611769
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9448793585263786
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 0,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "coalesced",
+      "file": "pair-00-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.06, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.56, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 23252.726207752414,
+          "socket_median_jobs_s": 660.9534948163896,
+          "throughput_loss_fraction": 0.9715752256784398,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9737512150762321
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9689935224172123
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9686725577101887
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9638404328447278
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9738418797649583
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 23856.008946957594,
+          "socket_median_jobs_s": 929.9920535433997,
+          "throughput_loss_fraction": 0.9610164443008392,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9708609958830029
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9593637583953645
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9506922723672749
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9631341362208062
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9545236760129576
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 1,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "coalesced",
+      "file": "pair-01-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.59, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.84, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 27723.4475215931,
+          "socket_median_jobs_s": 803.7109326965714,
+          "throughput_loss_fraction": 0.9710097046166217,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9710097046166217
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9510244985909322
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9797291212330983
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9491916798361011
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9679821159369871
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 25982.3639508211,
+          "socket_median_jobs_s": 1090.0551278485054,
+          "throughput_loss_fraction": 0.9580463452089372,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9597322953232509
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9595349833694032
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9603974203550973
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9553529018338105
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9664552318683666
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 1,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "split",
+      "file": "pair-01-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 45.84, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.22, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 46661.225967718834,
+          "socket_median_jobs_s": 1268.7664836555598,
+          "throughput_loss_fraction": 0.9728089766751239,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9806561818439249
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9745154210647503
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9728089766751239
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9436949317051008
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9497013270474298
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 49322.94394842004,
+          "socket_median_jobs_s": 1439.8547163553521,
+          "throughput_loss_fraction": 0.9708076079590647,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.960681823277858
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9706185580904502
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9708246011483473
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9379945111139323
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9715011283817445
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 2,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "split",
+      "file": "pair-02-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.22, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.47, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 31522.512117253656,
+          "socket_median_jobs_s": 665.3526085717896,
+          "throughput_loss_fraction": 0.978892779671338,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9629402819451535
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9780275112827896
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9597442495223194
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9817025040887117
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9655404768689932
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 26908.621818425465,
+          "socket_median_jobs_s": 993.369605562234,
+          "throughput_loss_fraction": 0.9630835940887158,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9737721792781683
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9544378187522129
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9630835940887158
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9582713745010413
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9632735361985365
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 2,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "coalesced",
+      "file": "pair-02-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.47, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.84, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 18522.63122867466,
+          "socket_median_jobs_s": 711.7601553903384,
+          "throughput_loss_fraction": 0.9615734856131849,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9637492553349882
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9567479059493099
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9773623116705761
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9469244158637811
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9676112832038224
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 27513.58999385759,
+          "socket_median_jobs_s": 1011.7494002564551,
+          "throughput_loss_fraction": 0.963227285116834,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9710518991235909
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9674726968927441
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9792481046636067
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9729754989024703
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.935690849524998
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 3,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "coalesced",
+      "file": "pair-03-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 46.84, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.31, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 39989.746628964334,
+          "socket_median_jobs_s": 1306.745590615685,
+          "throughput_loss_fraction": 0.9673229839953721,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9745424392139718
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9411520085818321
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9715844832238129
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9677268821642556
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9645554405764629
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 29776.376435333004,
+          "socket_median_jobs_s": 1404.3850885143897,
+          "throughput_loss_fraction": 0.9528355946344119,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9640270130101252
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.952588582392872
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9709828447440236
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9503433259279772
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9376083141596787
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 3,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "split",
+      "file": "pair-03-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.31, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.44, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 33210.87377144675,
+          "socket_median_jobs_s": 1121.814517931173,
+          "throughput_loss_fraction": 0.9662214693400912,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9492293504873203
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9444147560112917
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9689506121409531
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9715817122515248
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9721284746634631
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 22946.384625004444,
+          "socket_median_jobs_s": 1400.7027760045075,
+          "throughput_loss_fraction": 0.93895758312714,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9638783542919077
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9365572267939566
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.937984456301183
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9589624001266364
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9474368158118203
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 4,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "split",
+      "file": "pair-04-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.34, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.50, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 25522.105716645416,
+          "socket_median_jobs_s": 693.1523362862386,
+          "throughput_loss_fraction": 0.9728410992422868,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9686599104424187
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.979470364069713
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9708632852993933
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9728410992422868
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9674438398349482
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 19006.90083548634,
+          "socket_median_jobs_s": 1033.9904187345828,
+          "throughput_loss_fraction": 0.9455992101140394,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9463380517405715
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9436025384257982
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9400798646228684
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9693316246336818
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9681064687581998
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 4,
+      "order": [
+        "split",
+        "coalesced"
+      ],
+      "version": "coalesced",
+      "file": "pair-04-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.38, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.53, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 20719.325246166303,
+          "socket_median_jobs_s": 737.6054749090922,
+          "throughput_loss_fraction": 0.9644001208463305,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9597426344316832
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9707753541725707
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9584678112870636
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9771723571048162
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9593283088930874
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 25299.2170018834,
+          "socket_median_jobs_s": 1029.762902497955,
+          "throughput_loss_fraction": 0.95929664928281,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9759787338298466
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.931682261241615
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9335448337603178
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9627703993827129
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.95929664928281
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 5,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "coalesced",
+      "file": "pair-05-coalesced.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.53, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.62, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 23620.581652099067,
+          "socket_median_jobs_s": 650.0016471041738,
+          "throughput_loss_fraction": 0.9724815562682636,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9661539357571436
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.947279376199238
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9782659357045974
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9649763447500576
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9740854599852338
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 24595.983303754612,
+          "socket_median_jobs_s": 1014.0551440043739,
+          "throughput_loss_fraction": 0.9587715143777327,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.943884469954872
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9462629805543338
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9630230985746414
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.963410257160365
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.957043423976694
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 5,
+      "order": [
+        "coalesced",
+        "split"
+      ],
+      "version": "split",
+      "file": "pair-05-split.jsonl",
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.62, P3",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 5501 MHz, 47.75, P3",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 23569.046582570736,
+          "socket_median_jobs_s": 711.7543193771739,
+          "throughput_loss_fraction": 0.969801310507676,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9687286554959117
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9655353001294888
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9671277054020333
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9688968842940434
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9811247217069304
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 26467.784207096647,
+          "socket_median_jobs_s": 990.6172449374196,
+          "throughput_loss_fraction": 0.9625727171875683,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.962494166193131
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.960360894221761
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9661336578141616
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9330273827185249
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.9711631222680269
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB",
+  "ab_comparisons": [
+    {
+      "elements": [
+        65536
+      ],
+      "coalesced_socket_throughput_changes": [
+        -0.4652950207233707,
+        -0.3665414849382481,
+        0.06974880119304672,
+        0.16484995489767584,
+        0.06413184562144592,
+        -0.08676121885292853
+      ],
+      "median_change": -0.01131468661574131,
+      "min_change": -0.4652950207233707,
+      "max_change": 0.16484995489767584
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "coalesced_socket_throughput_changes": [
+        -0.35651071464072215,
+        -0.2429408915590322,
+        0.01850247339087696,
+        0.0026289035568174413,
+        -0.00408854488400523,
+        0.02365989405770441
+      ],
+      "median_change": -0.0007298206635938942,
+      "min_change": -0.35651071464072215,
+      "max_change": 0.02365989405770441
+    }
+  ]
+}

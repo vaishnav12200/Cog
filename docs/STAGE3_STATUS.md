@@ -2,6 +2,10 @@
 
 Status: started, 30 December 2026. Stage 3 is not complete and the private beta is not ready. Initial performance measurements miss the roadmap's 15% throughput-loss target. No 24-hour reliability run has been started or completed.
 
+## Sandboxed process / interleaved A/B follow-up
+
+The next procedure completed on 31 December 2026: immutable split/coalesced executable snapshots, six alternating trial pairs, sandboxed clients, real JSON audit collection, output/readback and cleanup checks. Coalescing had no consistent deployed-process win and stays disabled. Audit cost is a major issue to investigate; even separate audit-off process results missed the 15% gate. See [STAGE3_PROCESS_REPORT.md](STAGE3_PROCESS_REPORT.md) for all evidence and remaining release requirements.
+
 ## Profiling follow-up
 
 Bounded optional phase profiling, strict client/server sequence joins, six-pair balanced comparisons, and a one-in-16 sampled hardware run are implemented. A single-frame-write candidate is available behind the `coalesced-frames` feature, disabled by default. It reduced measured write phases but has not established the 15% end-to-end gate. See [the profiling report](STAGE3_PROFILE_REPORT.md) for raw evidence, perturbation, variation and next decisions.

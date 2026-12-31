@@ -15,6 +15,7 @@ cog-mem.workspace = true
 serde.workspace = true
 serde_json = "1"
 tracing.workspace = true
+tempfile = "3"
 
 [dev-dependencies]
 cog-backend = { workspace = true, features = ["test-support"] }

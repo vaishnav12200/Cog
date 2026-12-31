@@ -64,6 +64,10 @@ The split and coalesced sets were separate runs, not interleaved A/B versions. T
 
 Tests cover profiling on/off wire and error parity, bounded sampling/omission accounting, sequence joins and missing/duplicate/wrong-phase rejection, controlled blocking backend dispatch, exact wire framing with one-byte partial writes, transport failure and oversized outbound frame rejection. The default regression suite and the service tests with coalesced framing enabled pass; Python analysis tests pass. Clippy checks all features with warnings denied. Measurement commands check all outputs and cleanup and reject incomplete sets.
 
+## Subsequent procedure
+
+The planned interleaved A/B and sandboxed-process procedure is now implemented and executed. See [STAGE3_PROCESS_REPORT.md](STAGE3_PROCESS_REPORT.md). It did not establish a framing win or pass the release performance gate.
+
 ## Next decision
 
 Keep the optimization off by default. Add an interleaved split/coalesced A/B runner using separately named immutable binaries, enough warm-up and longer windows to quantify variability, and explicit GPU clock/temperature observations when available. Then carry the same workloads into the sandboxed-process harness with deployed audit collection and verify per-tenant tails, failures and tiny-query costs. Promote coalesced framing only if repeated uninstrumented comparisons confirm the improvement without correctness/fairness regressions. Driver timing probes are a separate safety-reviewed change if substantial backend residual remains.

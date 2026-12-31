@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 //! Initial measurement layer: real Unix socket clients in threads, no sandbox.
+#[path = "cog-measure/process.rs"]
+mod process;
+
 use cog_backend::{GpuBackend, MockBackend, VectorAdd};
 use cog_core::{AllocationId, Operation, Policy, Quota, Request, Response, Tenant, TenantId};
 use cog_service::{
@@ -16,6 +19,9 @@ use std::{
 
 #[derive(Clone, Copy)]
 struct ProfileSettings {
+    processes: bool,
+    audit: bool,
+    profile_runs: bool,
     every: u64,
     capacity: usize,
 }
@@ -204,7 +210,11 @@ fn direct<B: GpuBackend>(
             .map(|(i, v)| result(i, sizes[i], v))
             .collect(),
         cleanup_ok,
-        audit_subscriber: "none",
+        audit_subscriber: if settings.audit {
+            "json_stderr"
+        } else {
+            "none"
+        },
         profiled: profiling,
         profile_order: "off_first",
         pair_order: "direct_first",
@@ -235,6 +245,9 @@ fn ipc<B: GpuBackend + Send + 'static>(
     profiling: bool,
     settings: ProfileSettings,
 ) -> io::Result<Report> {
+    if settings.processes {
+        return process::measure(backend, sizes, warmup, samples, repeat, settings);
+    }
     let name = backend.query().name;
     let service = Service::new(
         backend,
@@ -387,7 +400,11 @@ fn ipc<B: GpuBackend + Send + 'static>(
         jobs_per_second: (samples * sizes.len()) as f64 * 1e9 / elapsed.max(1) as f64,
         tenants: rows,
         cleanup_ok: true,
-        audit_subscriber: "none",
+        audit_subscriber: if settings.audit {
+            "json_stderr"
+        } else {
+            "none"
+        },
         profiled: profiling,
         profile_order: "off_first",
         pair_order: "direct_first",
@@ -403,7 +420,7 @@ fn run<B: GpuBackend + Send + 'static>(
 ) -> io::Result<()> {
     for repeat in 0..if balanced { 6 } else { 5 } {
         for sizes in [&[65536][..], &[32, 65536][..]] {
-            let modes = if balanced {
+            let modes = if balanced && settings.profile_runs {
                 if matches!(repeat % 6, 1 | 2 | 5) {
                     vec![true, false]
                 } else {
@@ -479,6 +496,9 @@ fn run<B: GpuBackend + Send + 'static>(
 }
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--process-child") {
+        return process::child(&args[1..]);
+    }
     let mut samples = 100usize;
     let mut warmup = 10usize;
     let mut cuda = false;
@@ -486,11 +506,17 @@ fn main() -> io::Result<()> {
     let mut settings = ProfileSettings {
         every: 1,
         capacity: 4096,
+        processes: false,
+        audit: false,
+        profile_runs: true,
     };
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--cuda" => cuda = true,
+            "--processes" => settings.processes = true,
+            "--audit" => settings.audit = true,
+            "--unprofiled-only" => settings.profile_runs = false,
             "--balanced" => balanced = true,
             "--profile-every" => {
                 settings.every = args
@@ -530,6 +556,17 @@ fn main() -> io::Result<()> {
         || settings.capacity > 4096
     {
         return Err(error("samples must be 1..10000; warmup <=1000"));
+    }
+    if settings.processes && samples > 4096 {
+        return Err(error("process reports support at most 4096 samples"));
+    }
+    if settings.processes && balanced && settings.profile_runs {
+        return Err(error(
+            "process mode requires --unprofiled-only with --balanced",
+        ));
+    }
+    if settings.audit {
+        cog_service::audit::install().map_err(io::Error::other)?;
     }
     if cuda {
         #[cfg(feature = "cuda")]

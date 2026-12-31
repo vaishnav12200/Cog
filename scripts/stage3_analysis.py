@@ -2,12 +2,13 @@
 import statistics
 
 
-def validate(rows, balanced, samples):
+def validate(rows, balanced, samples, processes=False, profile_runs=True):
+    socket_mode="unix_socket_processes" if processes else "unix_socket_threads"
     repeats = 6 if balanced else 5
     expected = {(repeat, sizes, profiling, mode)
                 for repeat in range(repeats) for sizes in ((65536,), (32, 65536))
-                for profiling in ([False, True] if balanced else [False])
-                for mode in ('direct', 'unix_socket_threads')}
+                for profiling in ([False, True] if balanced and profile_runs else [False])
+                for mode in ('direct', socket_mode)}
     seen = set()
     for row in rows:
         sizes = tuple(t['elements'] for t in row['tenants'])
@@ -58,19 +59,20 @@ def validate(rows, balanced, samples):
 
 
 def summarize(rows):
+    socket_mode=next(r["mode"] for r in rows if r["mode"]!="direct")
     comparisons = []
     for sizes in ((65536,), (32, 65536)):
         matching = [r for r in rows if tuple(t['elements'] for t in r['tenants']) == sizes]
         for profiling in sorted({r['profiled'] for r in matching}):
             group = [r for r in matching if r['profiled'] == profiling]
             direct = [r['jobs_per_second'] for r in group if r['mode'] == 'direct']
-            ipc = [r['jobs_per_second'] for r in group if r['mode'] == 'unix_socket_threads']
+            ipc = [r['jobs_per_second'] for r in group if r['mode'] == socket_mode]
             loss = 1 - statistics.median(ipc)/statistics.median(direct)
             pairs = []
             for repeat in sorted({r['repeat'] for r in group}):
                 pair = {r['mode']: r for r in group if r['repeat'] == repeat}
                 pairs.append({'repeat': repeat, 'order': pair['direct']['pair_order'],
-                              'loss': 1-pair['unix_socket_threads']['jobs_per_second']/pair['direct']['jobs_per_second']})
+                              'loss': 1-pair[socket_mode]['jobs_per_second']/pair['direct']['jobs_per_second']})
             comparisons.append({'elements': sizes, 'profiled': profiling,
                                 'direct_median_jobs_s': statistics.median(direct),
                                 'socket_median_jobs_s': statistics.median(ipc),
@@ -80,7 +82,7 @@ def summarize(rows):
     for sizes in ((65536,), (32, 65536)):
         for tenant in range(len(sizes)):
             for role in ('client', 'server'):
-                records = [record for r in rows if r['mode'] == 'unix_socket_threads' and r['profiled']
+                records = [record for r in rows if r['mode'] == socket_mode and r['profiled']
                            and tuple(t['elements'] for t in r['tenants']) == sizes
                            for c in r['profiles'] for record in c['records'] if record['role'] == role and record['tenant'] == tenant]
                 if not records:
@@ -94,7 +96,7 @@ def summarize(rows):
     overhead = []
     if any(r['profiled'] for r in rows):
         for sizes in ((65536,), (32,65536)):
-            for mode in ('direct','unix_socket_threads'):
+            for mode in ('direct',socket_mode):
                 group = [r for r in rows if tuple(t['elements'] for t in r['tenants']) == sizes and r['mode'] == mode]
                 off = [r['jobs_per_second'] for r in group if not r['profiled']]
                 on = [r['jobs_per_second'] for r in group if r['profiled']]

@@ -16,6 +16,9 @@ def command(*args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cuda', action='store_true')
+    parser.add_argument('--processes', action='store_true')
+    parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--unprofiled-only', action='store_true')
     parser.add_argument('--balanced', action='store_true')
     parser.add_argument('--coalesced-frames', action='store_true')
     parser.add_argument('--profile-every', type=int, default=1)
@@ -36,11 +39,13 @@ def main():
         invocation += ['--cuda']
     if args.balanced:
         invocation += ['--balanced']
+    for enabled,flag in [(args.processes,'--processes'),(args.audit,'--audit'),(args.unprofiled_only,'--unprofiled-only')]:
+        if enabled: invocation.append(flag)
     invocation += ['--profile-every', str(args.profile_every), '--profile-capacity', str(args.profile_capacity)]
     with (args.output / 'runs.jsonl').open('w') as output, (args.output / 'stderr.log').open('w') as errors:
         subprocess.run(invocation, cwd=ROOT, stdout=output, stderr=errors, check=True, timeout=300)
     rows = [json.loads(line) for line in (args.output / 'runs.jsonl').read_text().splitlines()]
-    validate(rows, args.balanced, args.samples)
+    validate(rows, args.balanced, args.samples,args.processes,not args.unprofiled_only)
     comparisons, phases, overhead = summarize(rows)
     cpu = next((line.split(':', 1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name')), 'unknown')
     metadata = {'status': 'preliminary_not_release_evidence', 'utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -48,7 +53,7 @@ def main():
                 'kernel': platform.release(), 'architecture': platform.machine(), 'cpu': cpu,
                 'rustc': command('rustc', '--version'), 'samples': args.samples, 'warmup': args.warmup,
                 'frame_writes': 'coalesced' if args.coalesced_frames else 'split',
-                'build': 'release', 'audit_subscriber': 'none', 'transport': 'unix_socket_threads_without_sandbox',
+                'build': 'release', 'audit_subscriber': 'json_stderr' if args.audit else 'none', 'transport': 'sandboxed_unix_socket_processes' if args.processes else 'unix_socket_threads_without_sandbox',
                 'comparisons': comparisons, 'phase_medians': phases, 'profiling_overhead': overhead,
                 'balanced': args.balanced, 'profile_every': args.profile_every, 'profile_capacity': args.profile_capacity}
     if args.cuda:

@@ -50,4 +50,22 @@ class ProfileJoinTests(unittest.TestCase):
             if mutation=='phase':row['profiles'][0]['records'][0]['sequence']=3
             with self.assertRaises(ValueError):validate(rows,True,1)
 
+
+
+class ProcessAnalysisTests(unittest.TestCase):
+    def test_process_rows_require_explicit_transport(self):
+        rows=fixture()
+        for row in rows:
+            if row['mode']=='unix_socket_threads':row['mode']='unix_socket_processes'
+        validate(rows,False,1,processes=True)
+        with self.assertRaises(ValueError):validate(rows,False,1)
+    def test_balanced_unprofiled_process_pairs(self):
+        rows=fixture()
+        extra=[copy.deepcopy(r) for r in rows if r['repeat']==0]
+        for r in extra:r['repeat']=5
+        rows+=extra
+        for row in rows:
+            if row['mode']=='unix_socket_threads':row['mode']='unix_socket_processes'
+        validate(rows,True,1,processes=True,profile_runs=False)
+
 if __name__=='__main__':unittest.main()

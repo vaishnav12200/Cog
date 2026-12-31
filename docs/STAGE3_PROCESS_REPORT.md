@@ -44,6 +44,10 @@ The separate [audit-off diagnostic set](benchmarks/stage3-process-ab/audit-off/s
 
 47 Rust regression tests pass, including process benchmark completion and invalid-mode rejection; six Python analyzer tests pass. Formatting, all-feature Clippy with warnings denied, sandboxed service demo and cached dependency policy checks pass. Process report parsing explicitly selects its transport and rejects cross-transport or incomplete comparison sets. No profiling-enabled process benchmark is silently accepted: process mode requires unprofiled-only operation when balanced pairing is requested.
 
+## Audit follow-up
+
+The candidate audit-record change described below has now been implemented, tested and enabled by default. See [STAGE3_AUDIT_FIX.md](STAGE3_AUDIT_FIX.md). It improves audited throughput but does not meet the release performance target.
+
 ## Remaining work and release decision
 
 Stage 3 remains open. Do not disable audit collection or relax the 15% target to label these results successful. The next targeted optimization should measure bounded audit-record serialization/buffering while preserving every required allow/deny decision, error outcome and flush/durability contract. Evaluate that independently with interleaved audit configurations and the same process workloads. The current subscriber streams JSON fields directly to stderr; reducing per-record output calls is a candidate, not an implemented or validated fix.

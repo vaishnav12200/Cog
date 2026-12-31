@@ -1,0 +1,110 @@
+{
+  "status": "preliminary_not_release_evidence",
+  "utc": "2026-12-31T11:36:05.203727+00:00",
+  "commit": "e0645c058616f5cd8ccebb664b839a6e9b517fc70016e7bcf33ba46b4b9ee599",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "cpu": "AMD Ryzen 5 7235HS",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "samples": 1000,
+  "warmup": 100,
+  "audit_writer": "single_record",
+  "frame_writes": "split",
+  "build": "release",
+  "audit_subscriber": "json_stderr",
+  "transport": "sandboxed_unix_socket_processes",
+  "comparisons": [
+    {
+      "elements": [
+        65536
+      ],
+      "profiled": false,
+      "direct_median_jobs_s": 35834.44935725743,
+      "socket_median_jobs_s": 12575.729596459245,
+      "throughput_loss_fraction": 0.649060336574913,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.7604013121781338
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.5696481454619056
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.6404440755378731
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.4987883474278939
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.7207238747081461
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.6132931668607349
+        }
+      ]
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "profiled": false,
+      "direct_median_jobs_s": 37466.058874819326,
+      "socket_median_jobs_s": 18154.02871814095,
+      "throughput_loss_fraction": 0.5154540065503888,
+      "within_initial_15_percent_target": false,
+      "pairs": [
+        {
+          "repeat": 0,
+          "order": "direct_first",
+          "loss": 0.47081685362919057
+        },
+        {
+          "repeat": 1,
+          "order": "socket_first",
+          "loss": 0.5667060405745561
+        },
+        {
+          "repeat": 2,
+          "order": "direct_first",
+          "loss": 0.4542960586400763
+        },
+        {
+          "repeat": 3,
+          "order": "socket_first",
+          "loss": 0.5385007072878252
+        },
+        {
+          "repeat": 4,
+          "order": "direct_first",
+          "loss": 0.6454544312935356
+        },
+        {
+          "repeat": 5,
+          "order": "socket_first",
+          "loss": 0.6033198104687203
+        }
+      ]
+    }
+  ],
+  "phase_medians": [],
+  "profiling_overhead": [],
+  "balanced": true,
+  "profile_every": 1,
+  "profile_capacity": 4096,
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB"
+}

@@ -2,6 +2,10 @@
 
 Status: started, 30 December 2026. Stage 3 is not complete and the private beta is not ready. Initial performance measurements miss the roadmap's 15% throughput-loss target. No 24-hour reliability run has been started or completed.
 
+## Audit implementation follow-up
+
+The single-record audit writer is enabled by default after all six A/B pairs improved audited throughput and all trial event ledgers matched. Longer-window qualification still missed the 15% gate (64.9% one-client loss, 51.6% mixed loss). The audit fix is complete; performance item 1 remains open. See [STAGE3_AUDIT_FIX.md](STAGE3_AUDIT_FIX.md).
+
 ## Sandboxed process / interleaved A/B follow-up
 
 The next procedure completed on 31 December 2026: immutable split/coalesced executable snapshots, six alternating trial pairs, sandboxed clients, real JSON audit collection, output/readback and cleanup checks. Coalescing had no consistent deployed-process win and stays disabled. Audit cost is a major issue to investigate; even separate audit-off process results missed the 15% gate. See [STAGE3_PROCESS_REPORT.md](STAGE3_PROCESS_REPORT.md) for all evidence and remaining release requirements.

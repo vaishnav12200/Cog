@@ -18,6 +18,7 @@ def main():
     parser.add_argument('--cuda', action='store_true')
     parser.add_argument('--processes', action='store_true')
     parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--legacy-audit', action='store_true')
     parser.add_argument('--unprofiled-only', action='store_true')
     parser.add_argument('--balanced', action='store_true')
     parser.add_argument('--coalesced-frames', action='store_true')
@@ -29,6 +30,8 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     build = ['cargo', 'build', '--release', '-p', 'cog-service', '--bin', 'cog-measure', '--offline']
+    if args.legacy_audit:
+        build += ['--no-default-features']
     if args.cuda:
         build += ['--features', 'cuda']
     if args.coalesced_frames:
@@ -52,6 +55,7 @@ def main():
                 'commit': command('git', 'rev-parse', 'HEAD'), 'dirty': bool(command('git', 'status', '--porcelain')),
                 'kernel': platform.release(), 'architecture': platform.machine(), 'cpu': cpu,
                 'rustc': command('rustc', '--version'), 'samples': args.samples, 'warmup': args.warmup,
+                'audit_writer': 'streamed' if args.legacy_audit else 'single_record',
                 'frame_writes': 'coalesced' if args.coalesced_frames else 'split',
                 'build': 'release', 'audit_subscriber': 'json_stderr' if args.audit else 'none', 'transport': 'sandboxed_unix_socket_processes' if args.processes else 'unix_socket_threads_without_sandbox',
                 'comparisons': comparisons, 'phase_medians': phases, 'profiling_overhead': overhead,

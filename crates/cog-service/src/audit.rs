@@ -50,11 +50,101 @@ impl Subscriber for JsonSubscriber {
             .0
             .insert("level".into(), event.metadata().level().as_str().into());
         // Events contain decisions and counters, never request payload bytes.
-        let mut stderr = std::io::stderr().lock();
-        if serde_json::to_writer(&mut stderr, &fields.0).is_ok() {
-            let _ = writeln!(stderr);
+        #[cfg(feature = "buffered-audit")]
+        if let Ok(bytes) = encode_record(&fields.0) {
+            let _ = std::io::stderr().lock().write_all(&bytes);
+        }
+        #[cfg(not(feature = "buffered-audit"))]
+        {
+            let mut stderr = std::io::stderr().lock();
+            if serde_json::to_writer(&mut stderr, &fields.0).is_ok() {
+                let _ = writeln!(stderr);
+            }
         }
     }
     fn enter(&self, _: &Id) {}
     fn exit(&self, _: &Id) {}
+}
+
+#[cfg(any(feature = "buffered-audit", test))]
+fn encode_record(fields: &serde_json::Map<String, serde_json::Value>) -> std::io::Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec(fields).map_err(std::io::Error::other)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    struct Sink {
+        bytes: Vec<u8>,
+        calls: usize,
+        limit: usize,
+    }
+    impl Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.calls += 1;
+            if self.limit == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "sink failed",
+                ));
+            }
+            let size = bytes.len().min(self.limit);
+            self.bytes.extend_from_slice(&bytes[..size]);
+            Ok(size)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    #[test]
+    fn byte_parity_record_count_and_single_output_call() {
+        let mut fields = serde_json::Map::new();
+        fields.insert("message".into(), "quoted \"value\"\nnext line".into());
+        fields.insert("decision".into(), "deny".into());
+        fields.insert("tenant".into(), 7u64.into());
+        let mut old = Vec::new();
+        serde_json::to_writer(&mut old, &fields).unwrap();
+        writeln!(&mut old).unwrap();
+        let encoded = encode_record(&fields).unwrap();
+        assert_eq!(encoded, old);
+        let mut sink = Sink {
+            bytes: Vec::new(),
+            calls: 0,
+            limit: usize::MAX,
+        };
+        sink.write_all(&encoded).unwrap();
+        assert_eq!(sink.calls, 1);
+        assert_eq!(sink.bytes, old);
+        let lines: Vec<_> = sink
+            .bytes
+            .split(|b| *b == b'\n')
+            .filter(|l| !l.is_empty())
+            .collect();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(lines[0]).unwrap(),
+            serde_json::Value::Object(fields)
+        );
+    }
+    #[test]
+    fn partial_writes_and_sink_failure_are_not_hidden_by_a_queue() {
+        let fields = serde_json::Map::new();
+        let bytes = encode_record(&fields).unwrap();
+        let mut sink = Sink {
+            bytes: Vec::new(),
+            calls: 0,
+            limit: 1,
+        };
+        sink.write_all(&bytes).unwrap();
+        assert_eq!(sink.bytes, bytes);
+        let mut failed = Sink {
+            bytes: Vec::new(),
+            calls: 0,
+            limit: 0,
+        };
+        assert!(failed.write_all(&bytes).is_err());
+        assert!(failed.bytes.is_empty());
+    }
 }

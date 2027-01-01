@@ -71,6 +71,8 @@ Exit: two client processes produce correct results through the daemon, foreign b
 
 ## Stage 3: beta release gates
 
+Reliability/packaging update, 1 January 2027: the sustained harness passed a one-minute GPU check and controlled failure cleanup. Candidate bundles passed local unpack/checksum/hardware smoke checks. Actual 24-hour execution and a clean-host installation remain pending. See [qualification evidence](qualification/2027-01-01/RESULTS.md). The performance gate is still open.
+
 Implementation status: started on 30 December 2026. The initial direct-versus-socket GPU measurement harness is implemented and its five-repeat baseline is recorded. Initial losses of 28.4% (one client) and 49.3% (mixed two-client) miss the 15% target. Sustained reliability and release packaging remain unvalidated. See [STAGE3_STATUS.md](STAGE3_STATUS.md) for evidence and the next work queue.
 
 Treat the following numbers as initial release targets, not existing measurements. Freeze workload sizes and acceptance budgets before optimizing. If a target proves unsuitable, record the measured reason and revise it explicitly.

@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "utc": "2027-01-01T15:59:37.590390+00:00",
+  "commit": "ac09cf87fa60a286ff7574ac4e8ec623b743ff0a21854504ce54899207013d62",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "binary_sha256": "43daafcca8c3ad18df30869c46b841f938805b436767da2a17957e34fb6b7cfe",
+  "seconds": 60,
+  "rate": 20,
+  "fault": "none",
+  "cuda": true,
+  "log_bytes": 16384,
+  "log_files": 3,
+  "hardware_24h_gate": false,
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB",
+  "returncode": 0,
+  "summary": {
+    "active_seconds": 60,
+    "audit_errors": 0,
+    "audit_records": 24661,
+    "audit_rotations": 246,
+    "backend": "CUDA: NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "clients": [
+      {
+        "churn_cycles": 18,
+        "completed": 1199,
+        "last_latency_ns": 1285329,
+        "max_latency_ns": 4176160,
+        "tenant": 0
+      },
+      {
+        "churn_cycles": 18,
+        "completed": 1188,
+        "last_latency_ns": 1119908,
+        "max_latency_ns": 4030135,
+        "tenant": 1
+      }
+    ],
+    "cuda_requested": true,
+    "elapsed_seconds": 60.207997172,
+    "error": null,
+    "fault_injection": "none",
+    "final_snapshot": {
+      "allocations": 0,
+      "healthy": true,
+      "managed_bytes": 0,
+      "requests": [
+        {
+          "attempts": 3820,
+          "tenant": 0
+        },
+        {
+          "attempts": 7315,
+          "tenant": 1
+        }
+      ],
+      "sessions": 2
+    },
+    "full_24_hour_interval": false,
+    "heartbeat_records": 59,
+    "heartbeat_rotations": 1,
+    "initial_rss_kib": 185144,
+    "log_files_per_stream": 3,
+    "log_limit_bytes": 16384,
+    "peak_allocations": 6,
+    "peak_managed_bytes": 786816,
+    "peak_rss_kib": 185272,
+    "rate_per_tenant": 20,
+    "requested_seconds": 60,
+    "rss_growth_budget_kib": 65536,
+    "schema": 1,
+    "status": "passed"
+  }
+}

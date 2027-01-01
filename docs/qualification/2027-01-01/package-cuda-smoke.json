@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "hardware_smoke": true,
+  "checksum_tampering_rejected": true,
+  "seconds": 3.6687583359998825,
+  "scope": "unpacked outside repository on build host; not fresh-host validation"
+}

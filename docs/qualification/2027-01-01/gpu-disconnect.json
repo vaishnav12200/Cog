@@ -1,0 +1,65 @@
+{
+  "status": "failed",
+  "utc": "2027-01-01T16:03:39.132115+00:00",
+  "commit": "ac09cf87fa60a286ff7574ac4e8ec623b743ff0a21854504ce54899207013d62",
+  "dirty": true,
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "binary_sha256": "43daafcca8c3ad18df30869c46b841f938805b436767da2a17957e34fb6b7cfe",
+  "seconds": 3,
+  "rate": 20,
+  "fault": "disconnect",
+  "cuda": true,
+  "log_bytes": 1048576,
+  "log_files": 3,
+  "hardware_24h_gate": false,
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB",
+  "pid": 246278,
+  "returncode": 1,
+  "summary": {
+    "active_seconds": null,
+    "audit_errors": 0,
+    "audit_records": 325,
+    "audit_rotations": 0,
+    "backend": "CUDA: NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "clients": [
+      null,
+      null
+    ],
+    "cuda_requested": true,
+    "elapsed_seconds": 0.282711263,
+    "error": "failed to fill whole buffer",
+    "fault_injection": "disconnect",
+    "final_snapshot": {
+      "allocations": 0,
+      "healthy": true,
+      "managed_bytes": 0,
+      "requests": [
+        {
+          "attempts": 16,
+          "tenant": 0
+        },
+        {
+          "attempts": 142,
+          "tenant": 1
+        }
+      ],
+      "sessions": 2
+    },
+    "full_24_hour_interval": false,
+    "heartbeat_records": 0,
+    "heartbeat_rotations": 0,
+    "initial_rss_kib": 185116,
+    "log_files_per_stream": 3,
+    "log_limit_bytes": 1048576,
+    "peak_allocations": 0,
+    "peak_managed_bytes": 0,
+    "peak_rss_kib": 184896,
+    "rate_per_tenant": 20,
+    "requested_seconds": 3,
+    "rss_growth_budget_kib": 65536,
+    "schema": 1,
+    "status": "failed"
+  }
+}

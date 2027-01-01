@@ -156,6 +156,11 @@ impl<B: GpuBackend> MemoryManager<B> {
             .map_err(CogError::from)
     }
 
+    /// Count of live owned records, including quarantined allocations.
+    pub fn allocation_count(&self) -> usize {
+        self.allocations.len()
+    }
+
     /// Final backend teardown after closing all tenant sessions.
     pub fn close_backend(&mut self) -> Result<(), CogError> {
         self.backend.close().map_err(CogError::from)

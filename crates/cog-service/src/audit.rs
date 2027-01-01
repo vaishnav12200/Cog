@@ -1,6 +1,8 @@
 //! Minimal JSON tracing subscriber for the service executable.
+use crate::rotating_log::RotatingLog;
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use tracing::{
     field::{Field, Visit},
     span::{Attributes, Id, Record},
@@ -9,10 +11,53 @@ use tracing::{
 
 /// Install JSON stderr collection. Failure to install is a startup error.
 pub fn install() -> Result<(), tracing::subscriber::SetGlobalDefaultError> {
-    tracing::subscriber::set_global_default(JsonSubscriber(AtomicU64::new(1)))
+    tracing::subscriber::set_global_default(JsonSubscriber {
+        next: AtomicU64::new(1),
+        file: None,
+        status: AuditStatus::default(),
+    })
 }
 
-struct JsonSubscriber(AtomicU64);
+/// Failure counter for the rotating audit sink; reliability runs fail if nonzero.
+#[derive(Clone, Default)]
+pub struct AuditStatus {
+    failures: Arc<AtomicU64>,
+    records: Arc<AtomicU64>,
+    rotations: Arc<AtomicU64>,
+}
+impl AuditStatus {
+    pub fn records(&self) -> u64 {
+        self.records.load(Ordering::Relaxed)
+    }
+    pub fn rotations(&self) -> u64 {
+        self.rotations.load(Ordering::Relaxed)
+    }
+    pub fn failures(&self) -> u64 {
+        self.failures.load(Ordering::Relaxed)
+    }
+}
+/// Install a synchronous rotating sink. Existing files are never overwritten at startup.
+pub fn install_rotating(
+    path: &std::path::Path,
+    limit: u64,
+    retained: usize,
+) -> std::io::Result<AuditStatus> {
+    let file = RotatingLog::new(path, limit, retained)?;
+    let status = AuditStatus::default();
+    tracing::subscriber::set_global_default(JsonSubscriber {
+        next: AtomicU64::new(1),
+        file: Some(Mutex::new(file)),
+        status: status.clone(),
+    })
+    .map_err(std::io::Error::other)?;
+    Ok(status)
+}
+struct JsonSubscriber {
+    next: AtomicU64,
+    file: Option<Mutex<RotatingLog>>,
+    status: AuditStatus,
+}
+
 struct Fields(serde_json::Map<String, serde_json::Value>);
 impl Visit for Fields {
     fn record_bool(&mut self, field: &Field, value: bool) {
@@ -36,7 +81,7 @@ impl Subscriber for JsonSubscriber {
         true
     }
     fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(self.0.fetch_add(1, Ordering::Relaxed))
+        Id::from_u64(self.next.fetch_add(1, Ordering::Relaxed))
     }
     fn record(&self, _: &Id, _: &Record<'_>) {}
     fn record_follows_from(&self, _: &Id, _: &Id) {}
@@ -50,6 +95,24 @@ impl Subscriber for JsonSubscriber {
             .0
             .insert("level".into(), event.metadata().level().as_str().into());
         // Events contain decisions and counters, never request payload bytes.
+        if let Some(file) = &self.file {
+            let result = encode_record(&fields.0).and_then(|bytes| {
+                let mut log = file
+                    .lock()
+                    .map_err(|_| std::io::Error::other("audit lock poisoned"))?;
+                log.write_record(&bytes)?;
+                self.status.records.store(log.records, Ordering::Relaxed);
+                self.status
+                    .rotations
+                    .store(log.rotations, Ordering::Relaxed);
+                Ok(())
+            });
+            if result.is_err() {
+                self.status.failures.fetch_add(1, Ordering::Relaxed);
+            }
+
+            return;
+        }
         #[cfg(feature = "buffered-audit")]
         if let Ok(bytes) = encode_record(&fields.0) {
             let _ = std::io::stderr().lock().write_all(&bytes);
@@ -66,7 +129,6 @@ impl Subscriber for JsonSubscriber {
     fn exit(&self, _: &Id) {}
 }
 
-#[cfg(any(feature = "buffered-audit", test))]
 fn encode_record(fields: &serde_json::Map<String, serde_json::Value>) -> std::io::Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec(fields).map_err(std::io::Error::other)?;
     bytes.push(b'\n');
@@ -146,5 +208,31 @@ mod tests {
         };
         assert!(failed.write_all(&bytes).is_err());
         assert!(failed.bytes.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod rotating_sink_tests {
+    use super::*;
+    #[test]
+    fn unavailable_rotation_path_is_observable() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("audit");
+        let log = RotatingLog::new(&path, 1024, 2).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(dir.path()).unwrap();
+        let status = AuditStatus::default();
+        let subscriber = JsonSubscriber {
+            next: AtomicU64::new(1),
+            file: Some(Mutex::new(log)),
+            status: status.clone(),
+        };
+        tracing::subscriber::with_default(subscriber, || {
+            for _ in 0..4 {
+                tracing::info!(message=%"X".repeat(800));
+            }
+        });
+        assert!(status.failures() > 0);
+        assert!(status.records() > 0);
     }
 }

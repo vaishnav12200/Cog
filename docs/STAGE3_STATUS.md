@@ -2,6 +2,10 @@
 
 Status: started, 30 December 2026. Stage 3 is not complete and the private beta is not ready. Initial performance measurements miss the roadmap's 15% throughput-loss target. No 24-hour reliability run has been started or completed.
 
+## Reliability and packaging follow-up
+
+On 1 January 2027, a one-service/context sustained harness, bounded rotating audit/heartbeat logs, RSS/accounting budgets, controlled disconnect/revocation tests, and candidate packaging were implemented. A one-minute two-client GPU qualification passed, with zero final managed allocations and no audit errors. Unpacked mock/CUDA candidate packages passed local smoke checks and checksum corruption rejection. See [RELIABILITY_AND_PACKAGING.md](RELIABILITY_AND_PACKAGING.md) and [recorded results](qualification/2027-01-01/RESULTS.md). The real 24-hour interval and fresh-host installation remain pending; short qualification does not pass those gates.
+
 ## Audit implementation follow-up
 
 The single-record audit writer is enabled by default after all six A/B pairs improved audited throughput and all trial event ledgers matched. Longer-window qualification still missed the 15% gate (64.9% one-client loss, 51.6% mixed loss). The audit fix is complete; performance item 1 remains open. See [STAGE3_AUDIT_FIX.md](STAGE3_AUDIT_FIX.md).
@@ -56,4 +60,4 @@ Validation: 41 existing regression tests, formatting, all-feature Clippy with wa
 5. Run the required 24 hours on a dedicated/available GPU, preserving heartbeat and final evidence. A completed short run or a scheduled job is not a passed 24-hour gate. Coordinate the uninterrupted host/GPU window before starting it.
 6. Produce release build/packaging artifacts and fresh-host setup validation, rerun correctness/recovery checks, and publish the gate report. Leave every unmeasured/failed gate open.
 
-Stage 3 remains blocked on the performance target and missing sustained reliability, process-level benchmark, and packaging evidence. The Stage 2 fixed-compute/fail-stop limits remain in effect.
+Stage 3 remains blocked on the performance target, the actual 24-hour sustained GPU interval, and clean-host installation/release sign-off. Process-level benchmarks, a short sustained qualification, and locally tested candidate packaging are now available. The Stage 2 fixed-compute/fail-stop limits remain in effect.

@@ -1,0 +1,53 @@
+{
+  "active_seconds": 3,
+  "audit_errors": 0,
+  "backend": "mock",
+  "clients": [
+    {
+      "churn_cycles": 1,
+      "completed": 88,
+      "last_latency_ns": 150704,
+      "max_latency_ns": 8037047,
+      "tenant": 0
+    },
+    {
+      "churn_cycles": 1,
+      "completed": 88,
+      "last_latency_ns": 1013487,
+      "max_latency_ns": 10404174,
+      "tenant": 1
+    }
+  ],
+  "cuda_requested": false,
+  "elapsed_seconds": 3.119211021,
+  "error": null,
+  "final_snapshot": {
+    "allocations": 0,
+    "healthy": true,
+    "managed_bytes": 0,
+    "requests": [
+      {
+        "attempts": 279,
+        "tenant": 0
+      },
+      {
+        "attempts": 594,
+        "tenant": 1
+      }
+    ],
+    "sessions": 2
+  },
+  "full_24_hour_interval": false,
+  "heartbeat_records": 2,
+  "heartbeat_rotations": 0,
+  "initial_rss_kib": 2872,
+  "log_files_per_stream": 2,
+  "log_limit_bytes": 8192,
+  "peak_allocations": 6,
+  "peak_managed_bytes": 786816,
+  "peak_rss_kib": 3900,
+  "rate_per_tenant": 30,
+  "requested_seconds": 3,
+  "schema": 1,
+  "status": "passed"
+}

@@ -56,6 +56,11 @@ impl<B: GpuBackend> Gateway<B> {
         self.memory.cleanup_tenant(tenant)
     }
 
+    /// Trusted host accounting snapshot, including quarantined allocation records.
+    pub fn snapshot(&self) -> (cog_backend::BackendInfo, usize) {
+        (self.memory.query(), self.memory.allocation_count())
+    }
+
     /// Whether the backend currently permits new work.
     pub fn is_healthy(&self) -> bool {
         self.memory.capabilities().0

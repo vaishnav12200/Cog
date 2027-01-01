@@ -1,0 +1,55 @@
+{
+  "active_seconds": 10,
+  "audit_errors": 0,
+  "backend": "CUDA: NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "clients": [
+    {
+      "churn_cycles": 3,
+      "completed": 200,
+      "last_latency_ns": 530288,
+      "max_latency_ns": 1982501,
+      "tenant": 0
+    },
+    {
+      "churn_cycles": 3,
+      "completed": 198,
+      "last_latency_ns": 1050217,
+      "max_latency_ns": 3438512,
+      "tenant": 1
+    }
+  ],
+  "cuda_requested": true,
+  "elapsed_seconds": 10.172530113,
+  "error": null,
+  "fault_injection": "none",
+  "final_snapshot": {
+    "allocations": 0,
+    "healthy": true,
+    "managed_bytes": 0,
+    "requests": [
+      {
+        "attempts": 635,
+        "tenant": 0
+      },
+      {
+        "attempts": 1322,
+        "tenant": 1
+      }
+    ],
+    "sessions": 2
+  },
+  "full_24_hour_interval": false,
+  "heartbeat_records": 10,
+  "heartbeat_rotations": 0,
+  "initial_rss_kib": 185076,
+  "log_files_per_stream": 3,
+  "log_limit_bytes": 16384,
+  "peak_allocations": 6,
+  "peak_managed_bytes": 786816,
+  "peak_rss_kib": 185320,
+  "rate_per_tenant": 20,
+  "requested_seconds": 10,
+  "rss_growth_budget_kib": 65536,
+  "schema": 1,
+  "status": "passed"
+}

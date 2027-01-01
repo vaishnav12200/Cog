@@ -5,6 +5,7 @@
 pub mod audit;
 pub mod config;
 pub mod profile;
+pub mod rotating_log;
 
 use cog_backend::GpuBackend;
 use cog_core::{CogError, Request, Response, Tenant};
@@ -259,6 +260,16 @@ impl<B: GpuBackend> Service<B> {
             limits,
             accepting: true,
         }))))
+    }
+
+    /// Trusted host observation without accepting a tenant operation.
+    pub fn snapshot(&self) -> io::Result<serde_json::Value> {
+        let inner = self.0.lock().map_err(|_| invalid())?;
+        let (info, allocations) = inner.gateway.snapshot();
+        let requests:Vec<_>=inner.sessions.values().map(|s|serde_json::json!({"tenant":s.tenant.id.0,"attempts":inner.gateway.request_count(s.tenant.id)})).collect();
+        Ok(
+            serde_json::json!({"healthy":inner.gateway.is_healthy(),"managed_bytes":info.allocated_memory_bytes,"allocations":allocations,"sessions":inner.sessions.len(),"requests":requests}),
+        )
     }
 
     /// Stop registration, revoke every session, and return every cleanup result.

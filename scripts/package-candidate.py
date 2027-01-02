@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -12,13 +13,14 @@ import tarfile
 ROOT=Path(__file__).resolve().parent.parent
 
 def command(*args):
-    return subprocess.check_output(args,cwd=ROOT,text=True).strip()
+    return subprocess.check_output(args,cwd=ROOT,text=True,env={**os.environ,'LC_ALL':'C'}).strip()
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cuda',action='store_true')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
+    if platform.system()!='Linux' or platform.machine()!='x86_64':parser.error('candidate packaging is currently validated only on x86_64 Linux')
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=False)
     build=['cargo','build','--release','--locked','--offline','-p','cog-service']
     for binary in ('cog-service','cog-measure','cog-soak'):build+=['--bin',binary]
@@ -55,10 +57,13 @@ def main():
               'performance_gate':'open','24_hour_gate':'not_claimed','fresh_host_gate':'not_claimed',
               'dependency_license_inventory':'workspace resolution superset; inspect before distribution'}
     (bundle/'MANIFEST.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    shutil.copyfile(ROOT/'scripts/check-runtime.py',bundle/'check-runtime.py')
+    (bundle/'check-runtime.py').chmod(0o755)
     (bundle/'RUNNING.md').write_text('''# Candidate package
 
 This is a same-architecture Linux candidate, not an approved beta release.
-Run `./check-package.sh` after unpacking. It verifies checksums, starts the
+Run `./check-runtime.py --manifest MANIFEST.json` for architecture, libc,
+loader and sandbox preflight; Python 3 is required. Run `./check-package.sh` after unpacking. It verifies checksums, starts the
 sandboxed mock demo and performs a short reliability check in temporary storage.
 Use `./check-package.sh --hardware` only for a CUDA package on the validated GPU
 host. All modes require /usr/bin/bwrap, permitted user namespaces, Unix sockets,
@@ -77,6 +82,7 @@ Do not replace host device/driver recovery procedures with a process restart.
 set -eu
 cd "$(dirname "$0")"
 sha256sum --check SHA256SUMS
+python3 ./check-runtime.py --manifest MANIFEST.json
 command -v bwrap >/dev/null
 ./bin/cog-service --config config/mock-service.json
 check_dir=$(mktemp -d)

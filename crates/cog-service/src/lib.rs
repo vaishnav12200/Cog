@@ -397,6 +397,8 @@ impl<B: GpuBackend> Service<B> {
                 return Err(invalid());
             }
             let stream = session.shutdown.try_clone()?;
+            #[cfg(feature = "poll-deadlines")]
+            stream.set_nonblocking(true)?;
             session.worker_started = true;
             (stream, session.expires, timeout, session.tenant.id.0)
         };
@@ -589,15 +591,55 @@ fn remaining(deadline: Instant) -> io::Result<Duration> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "frame deadline exceeded"))
 }
 
+#[cfg(feature = "poll-deadlines")]
+fn wait_ready(
+    stream: &UnixStream,
+    deadline: Instant,
+    flags: rustix::event::PollFlags,
+) -> io::Result<()> {
+    loop {
+        let timeout =
+            rustix::event::Timespec::try_from(remaining(deadline)?).map_err(io::Error::other)?;
+        let mut fds = [rustix::event::PollFd::new(stream, flags)];
+        match rustix::event::poll(&mut fds, Some(&timeout)) {
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "frame deadline exceeded",
+                ))
+            }
+            Ok(_) => return Ok(()),
+            Err(rustix::io::Errno::INTR) => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
 struct DeadlineRead<'a> {
     stream: &'a mut UnixStream,
     deadline: Instant,
 }
 impl Read for DeadlineRead<'_> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        self.stream
-            .set_read_timeout(Some(remaining(self.deadline)?))?;
-        self.stream.read(bytes)
+        #[cfg(feature = "poll-deadlines")]
+        {
+            loop {
+                remaining(self.deadline)?;
+                match self.stream.read(bytes) {
+                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                        wait_ready(self.stream, self.deadline, rustix::event::PollFlags::IN)?
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    result => return result,
+                }
+            }
+        }
+        #[cfg(not(feature = "poll-deadlines"))]
+        {
+            self.stream
+                .set_read_timeout(Some(remaining(self.deadline)?))?;
+            self.stream.read(bytes)
+        }
     }
 }
 struct DeadlineWrite<'a> {
@@ -606,9 +648,25 @@ struct DeadlineWrite<'a> {
 }
 impl Write for DeadlineWrite<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.stream
-            .set_write_timeout(Some(remaining(self.deadline)?))?;
-        self.stream.write(bytes)
+        #[cfg(feature = "poll-deadlines")]
+        {
+            loop {
+                remaining(self.deadline)?;
+                match self.stream.write(bytes) {
+                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                        wait_ready(self.stream, self.deadline, rustix::event::PollFlags::OUT)?
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    result => return result,
+                }
+            }
+        }
+        #[cfg(not(feature = "poll-deadlines"))]
+        {
+            self.stream
+                .set_write_timeout(Some(remaining(self.deadline)?))?;
+            self.stream.write(bytes)
+        }
     }
     fn flush(&mut self) -> io::Result<()> {
         self.stream.flush()
@@ -690,5 +748,55 @@ mod frame_write_tests {
         let mut output = Vec::new();
         assert!(write_frame(&mut output, &"X".repeat(MAX_FRAME_BYTES)).is_err());
         assert!(output.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+    fn socket() -> (UnixStream, UnixStream) {
+        let (server, peer) = UnixStream::pair().unwrap();
+        #[cfg(feature = "poll-deadlines")]
+        server.set_nonblocking(true).unwrap();
+        (server, peer)
+    }
+    #[test]
+    fn fragmented_input_cannot_extend_absolute_deadline() {
+        let (mut server, mut peer) = socket();
+        let sender = std::thread::spawn(move || {
+            for _ in 0..12 {
+                if peer.write_all(&[1]).is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let mut reader = DeadlineRead {
+            stream: &mut server,
+            deadline: Instant::now() + Duration::from_millis(25),
+        };
+        assert!(reader.read_exact(&mut [0; 12]).is_err());
+        drop(server);
+        sender.join().unwrap();
+    }
+    #[test]
+    fn peer_close_returns_eof_and_backpressure_times_out() {
+        let (mut server, peer) = socket();
+        peer.shutdown(Shutdown::Both).unwrap();
+        assert_eq!(
+            DeadlineRead {
+                stream: &mut server,
+                deadline: Instant::now() + Duration::from_secs(1)
+            }
+            .read(&mut [0; 1])
+            .unwrap(),
+            0
+        );
+        let (mut server, _peer) = socket();
+        let mut writer = DeadlineWrite {
+            stream: &mut server,
+            deadline: Instant::now() + Duration::from_millis(20),
+        };
+        assert!(writer.write_all(&vec![0; 16 * 1024 * 1024]).is_err());
     }
 }

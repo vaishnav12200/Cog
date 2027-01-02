@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--processes',action='store_true')
     parser.add_argument('--audit',action='store_true')
     parser.add_argument('--audit-ab',action='store_true')
+    parser.add_argument('--deadline-ab',action='store_true')
     parser.add_argument('--buffered-audit',action='store_true')
     parser.add_argument('--pairs',type=int,default=6)
     parser.add_argument('--samples',type=int,default=200)
@@ -33,11 +34,13 @@ def main():
         parser.error('use an even 2..20 pairs, 1..4096 samples and 0..1000 warmup')
     if args.audit_ab and not args.audit:parser.error('--audit-ab requires --audit')
     if args.audit_ab and args.buffered_audit:parser.error('audit A/B requires an unmodified streamed baseline')
-    versions=('streamed','buffered') if args.audit_ab else ('split','coalesced')
+    if args.deadline_ab and args.audit_ab:parser.error('choose only one A/B experiment')
+    if args.deadline_ab and args.audit and not args.buffered_audit:parser.error('deadline comparison requires the same improved audit writer in both variants')
+    versions=('streamed','buffered') if args.audit_ab else (('timeout','poll') if args.deadline_ab else ('split','coalesced'))
     output=args.output.resolve(); output.mkdir(parents=True,exist_ok=False)
     binaries={}
     for version in versions:
-        features=(['cuda'] if args.cuda else [])+(['coalesced-frames'] if version=='coalesced' else [])+(['buffered-audit'] if version=='buffered' or args.buffered_audit else [])
+        features=(['cuda'] if args.cuda else [])+(['coalesced-frames'] if version=='coalesced' else [])+(['buffered-audit'] if version=='buffered' or args.buffered_audit else [])+(['poll-deadlines'] if version=='poll' else [])
         build=['cargo','build','--no-default-features','--release','-p','cog-service','--bin','cog-measure','--offline']
         if features:build+=['--features',','.join(features)]
         subprocess.run(build,cwd=ROOT,check=True)
@@ -48,7 +51,7 @@ def main():
               'commit':run_command('git','rev-parse','HEAD'),'dirty':bool(run_command('git','status','--porcelain')),
               'cpu':next((line.split(':',1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name')),'unknown'),
               'kernel':platform.release(),'architecture':platform.machine(),'rustc':run_command('rustc','--version'),
-              'experiment':'audit_record_output' if args.audit_ab else 'frame_writes','pairs':args.pairs,'samples':args.samples,'warmup':args.warmup,'binaries':binaries,
+              'experiment':'audit_record_output' if args.audit_ab else ('socket_deadlines' if args.deadline_ab else 'frame_writes'),'pairs':args.pairs,'samples':args.samples,'warmup':args.warmup,'binaries':binaries,
               'transport':'sandboxed_processes' if args.processes else 'socket_threads',
               'audit_subscriber':'json_stderr' if args.audit else 'none','trials':[]}
     if args.cuda:metadata['gpu']=run_command('nvidia-smi','--query-gpu=name,driver_version,memory.total','--format=csv')

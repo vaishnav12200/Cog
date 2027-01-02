@@ -1,0 +1,5 @@
+{
+  "status": "passed",
+  "returncode": 0,
+  "scope": "same-host unpacked package with runtime preflight and short mock smoke; not fresh-host acceptance"
+}

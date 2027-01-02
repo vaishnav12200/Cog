@@ -2,6 +2,14 @@
 
 Status: started, 30 December 2026. Stage 3 is not complete and the private beta is not ready. Initial performance measurements miss the roadmap's 15% throughput-loss target. No 24-hour reliability run has been started or completed.
 
+## Deadline and installation follow-up
+
+An opt-in readiness-based deadline implementation and a package runtime preflight were added on 2 January 2027. Default deadline behavior is unchanged. See [STAGE3_DEADLINES_AND_PREFLIGHT.md](STAGE3_DEADLINES_AND_PREFLIGHT.md) for scope, tests and evidence. The 15% and clean-host gates remain open.
+
+## Current execution constraint
+
+The user explicitly deferred the 24-hour run on 2 January 2027. Keep that job pending; continue performance and installation work. No long-run evidence is claimed.
+
 ## Reliability and packaging follow-up
 
 On 1 January 2027, a one-service/context sustained harness, bounded rotating audit/heartbeat logs, RSS/accounting budgets, controlled disconnect/revocation tests, and candidate packaging were implemented. A one-minute two-client GPU qualification passed, with zero final managed allocations and no audit errors. Unpacked mock/CUDA candidate packages passed local smoke checks and checksum corruption rejection. See [RELIABILITY_AND_PACKAGING.md](RELIABILITY_AND_PACKAGING.md) and [recorded results](qualification/2027-01-01/RESULTS.md). The real 24-hour interval and fresh-host installation remain pending; short qualification does not pass those gates.

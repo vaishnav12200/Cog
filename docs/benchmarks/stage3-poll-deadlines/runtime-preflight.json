@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "scope": "runtime_preflight_only_not_fresh_host_acceptance",
+  "passed": true,
+  "checks": [
+    {
+      "name": "linux",
+      "passed": true,
+      "details": "Linux"
+    },
+    {
+      "name": "architecture",
+      "passed": true,
+      "details": {
+        "expected": "x86_64",
+        "actual": "x86_64"
+      }
+    },
+    {
+      "name": "libc",
+      "passed": true,
+      "details": {
+        "expected_at_least": [
+          "glibc",
+          "2.44"
+        ],
+        "actual": [
+          "glibc",
+          "2.44"
+        ]
+      }
+    },
+    {
+      "name": "libraries_cog-service",
+      "passed": true,
+      "details": "linux-vdso.so.1 (0x00007ffabe669000)\n\tlibcuda.so.1 => /lib64/libcuda.so.1 (0x00007ffab8400000)\n\tlibgcc_s.so.1 => /lib64/libgcc_s.so.1 (0x00007ffabe537000)\n\tlibc.so.6 => /lib64/libc.so.6 (0x00007ffab8000000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007ffabe66b000)\n\tlibpthread.so.0 => /lib64/libpthread.so.0 (0x00007ffabe533000)\n\tlibm.so.6 => /lib64/libm.so.6 (0x00007ffab82e4000)\n\tlibdl.so.2 => /lib64/libdl.so.2 (0x00007ffabe52d000)\n\tlibrt.so.1 => /lib64/librt.so.1 (0x00007ffabe529000)"
+    },
+    {
+      "name": "libraries_cog-measure",
+      "passed": true,
+      "details": "linux-vdso.so.1 (0x00007f9080c6f000)\n\tlibcuda.so.1 => /lib64/libcuda.so.1 (0x00007f907aa00000)\n\tlibc.so.6 => /lib64/libc.so.6 (0x00007f907a600000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007f9080c71000)\n\tlibgcc_s.so.1 => /lib64/libgcc_s.so.1 (0x00007f9080b13000)\n\tlibpthread.so.0 => /lib64/libpthread.so.0 (0x00007f9080b0f000)\n\tlibm.so.6 => /lib64/libm.so.6 (0x00007f907a8e4000)\n\tlibdl.so.2 => /lib64/libdl.so.2 (0x00007f9080b09000)\n\tlibrt.so.1 => /lib64/librt.so.1 (0x00007f9080b05000)"
+    },
+    {
+      "name": "libraries_cog-soak",
+      "passed": true,
+      "details": "linux-vdso.so.1 (0x00007fabdf595000)\n\tlibcuda.so.1 => /lib64/libcuda.so.1 (0x00007fabd9200000)\n\tlibc.so.6 => /lib64/libc.so.6 (0x00007fabd8e00000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007fabdf597000)\n\tlibgcc_s.so.1 => /lib64/libgcc_s.so.1 (0x00007fabdf43e000)\n\tlibpthread.so.0 => /lib64/libpthread.so.0 (0x00007fabdf43a000)\n\tlibm.so.6 => /lib64/libm.so.6 (0x00007fabdf31c000)\n\tlibdl.so.2 => /lib64/libdl.so.2 (0x00007fabdf318000)\n\tlibrt.so.1 => /lib64/librt.so.1 (0x00007fabdf314000)"
+    },
+    {
+      "name": "bubblewrap_path",
+      "passed": true,
+      "details": "/usr/bin/bwrap"
+    },
+    {
+      "name": "checksum_tool",
+      "passed": true,
+      "details": "/usr/bin/sha256sum"
+    },
+    {
+      "name": "sandbox_namespace_startup",
+      "passed": true,
+      "details": "profile started"
+    }
+  ]
+}

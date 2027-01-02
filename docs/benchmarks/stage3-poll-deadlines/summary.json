@@ -1,0 +1,1367 @@
+{
+  "status": "diagnostic_not_release_acceptance",
+  "utc": "2027-01-02T16:00:17.724798+00:00",
+  "commit": "76856616d9610b2746a7e4898cd6b1969752b4ab6557cfc24855a2cbed0d12fb",
+  "dirty": true,
+  "cpu": "AMD Ryzen 5 7235HS",
+  "kernel": "7.3.9-300.fc45.x86_64",
+  "architecture": "x86_64",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "experiment": "socket_deadlines",
+  "pairs": 6,
+  "samples": 200,
+  "warmup": 50,
+  "binaries": {
+    "timeout": {
+      "path": "/home/vaishnavkm/Projects/OPENS/Cog/target/stage3-poll-deadline-ab/cog-measure-timeout",
+      "sha256": "1469187f02d6a99445f120d35c5a2e06aecbb04d1c81a0dab4f9b826dcdabc93",
+      "features": [
+        "cuda",
+        "buffered-audit"
+      ]
+    },
+    "poll": {
+      "path": "/home/vaishnavkm/Projects/OPENS/Cog/target/stage3-poll-deadline-ab/cog-measure-poll",
+      "sha256": "d8f53506ee7f2aa94811fd182f38f5ef8d0c304f67b84f51d7e64a1f05e3c3c0",
+      "features": [
+        "cuda",
+        "buffered-audit",
+        "poll-deadlines"
+      ]
+    }
+  },
+  "transport": "sandboxed_processes",
+  "audit_subscriber": "json_stderr",
+  "trials": [
+    {
+      "pair": 0,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "timeout",
+      "file": "pair-00-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.78, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.59, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 429.1939566246201,
+          "socket_median_jobs_s": 427.0798886671063,
+          "throughput_loss_fraction": 0.00492567037555669,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.00372249664240476
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.0002625022253608389
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.014553747506954706
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.0015627043185481027
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.002242140287941452
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 439.77863984041886,
+          "socket_median_jobs_s": 442.2616175136423,
+          "throughput_loss_fraction": -0.0056459715144974165,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.005801968549598691
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.007062615082484847
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.009419015673180042
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -1.2659910213061702
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -0.37766082180494887
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 0,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "poll",
+      "file": "pair-00-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.25, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 53.41, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 432.5864172965163,
+          "socket_median_jobs_s": 417.24460172637333,
+          "throughput_loss_fraction": 0.03546531966034183,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.28309188078690917
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.05829416540694987
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.001583837559700374
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.007493811149629659
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.663676022025472
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 441.585136526919,
+          "socket_median_jobs_s": 817.5355255055204,
+          "throughput_loss_fraction": -0.8513655870201227,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.4617965641665147
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.8792106610295085
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.04453274281486941
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -31.27085788295944
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.6445679400662692
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 1,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "poll",
+      "file": "pair-01-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 54.00, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 810 MHz, 51.84, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 10549.038974637631,
+          "socket_median_jobs_s": 1961.2421099352496,
+          "throughput_loss_fraction": 0.8140833383353179,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9408478004439291
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.7088803174446572
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9294580908196165
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.8780466980995659
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.6875036828090978
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 7766.231161016222,
+          "socket_median_jobs_s": 2328.9472522035203,
+          "throughput_loss_fraction": 0.7001187314776278,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.8443550645653024
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.8534107784503844
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.44742462007333794
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.6041696912656112
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.7085921224418009
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 1,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "timeout",
+      "file": "pair-01-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1492 MHz, 810 MHz, 51.72, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 51.81, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 12065.668365331787,
+          "socket_median_jobs_s": 4277.722674768445,
+          "throughput_loss_fraction": 0.6454632644255662,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.6770894585576746
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9579929028987182
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.5820909881511322
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.31934865940128265
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.07589242035251875
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 11421.077896205472,
+          "socket_median_jobs_s": 3134.370715486643,
+          "throughput_loss_fraction": 0.7255626181721426,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.91267617060111
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.37680849790184456
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.7270774832598377
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.688666247919963
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.5793406258271572
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 2,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "timeout",
+      "file": "pair-02-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 51.81, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.25, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 474.66966847765013,
+          "socket_median_jobs_s": 485.56045419693913,
+          "throughput_loss_fraction": -0.02294392593952277,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.4160020930167839
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.005553616153327501
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.07976127525870758
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -0.04055059564453534
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -0.020616013260917665
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 497.3714806300225,
+          "socket_median_jobs_s": 655.1427547463844,
+          "throughput_loss_fraction": -0.31721013419690314,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.1141730821634106
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.44348478057670015
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.03416343783925457
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -2.3193952196694885
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -0.31721013419690314
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 2,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "poll",
+      "file": "pair-02-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.25, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.00, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 510.5915033560592,
+          "socket_median_jobs_s": 493.5111561614415,
+          "throughput_loss_fraction": 0.03345207877990641,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.04956925859032535
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.511835270246831
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.08611662892440164
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -0.04405862931036508
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.03345207877990641
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 494.37497068510913,
+          "socket_median_jobs_s": 479.69566495237984,
+          "throughput_loss_fraction": 0.029692655581625815,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.09502631885056578
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.11744721088523269
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.03999420026492362
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -0.024015084423534727
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.04322719438498401
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 3,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "poll",
+      "file": "pair-03-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 55.56, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.03, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 479.823719674853,
+          "socket_median_jobs_s": 467.0504588425141,
+          "throughput_loss_fraction": 0.02662073655090369,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.5911904971684072
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.007454604049846769
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.04688327021840455
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.049968768790429
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.01640380796527585
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 507.9443912334599,
+          "socket_median_jobs_s": 521.3210665252586,
+          "throughput_loss_fraction": -0.026334920756415192,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.04990151300949297
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.12887816799400476
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.026334920756415192
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.13903393861562074
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.14638075581964372
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 3,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "timeout",
+      "file": "pair-03-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.03, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.31, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 526.3558132926976,
+          "socket_median_jobs_s": 508.20563040611364,
+          "throughput_loss_fraction": 0.03448272523683693,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.6901680792555556
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.035913371666374094
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.12464196082044232
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.07622617467214787
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.03448272523683693
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 557.8109829175477,
+          "socket_median_jobs_s": 848.1274753236463,
+          "throughput_loss_fraction": -0.5204567520123775,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.40664469239257817
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.7844932893570371
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.9832109964578465
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.35610867352744213
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -1.0703025786600757
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 4,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "timeout",
+      "file": "pair-04-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.19, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 55.62, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 484.0711522439063,
+          "socket_median_jobs_s": 470.9043262220611,
+          "throughput_loss_fraction": 0.02720018732950824,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.02333230694012034
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.0016006166128281762
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.06378891900055206
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -0.043946796762023066
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.013464297676695769
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 524.7752330607494,
+          "socket_median_jobs_s": 524.506690672254,
+          "throughput_loss_fraction": 0.0005117283964206631,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.15749707295956172
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.004100859494821307
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.1588443553021368
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.2882158566862931
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.1513345632579176
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 4,
+      "order": [
+        "timeout",
+        "poll"
+      ],
+      "version": "poll",
+      "file": "pair-04-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 55.62, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.00, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 496.8778247116149,
+          "socket_median_jobs_s": 575.9254035615849,
+          "throughput_loss_fraction": -0.1590885624566738,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.0012152082342073989
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.08444379994638895
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.12899293257748412
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -0.21101044695868687
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -0.4438997061018304
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 518.2062691086456,
+          "socket_median_jobs_s": 504.6720137844095,
+          "throughput_loss_fraction": 0.026117505964403098,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.18295696051451693
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -0.4128157648031143
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.07372476248441295
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.026117505964403098
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": -0.16957275657496362
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 5,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "poll",
+      "file": "pair-05-poll.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 56.00, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1717 MHz, 810 MHz, 53.41, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 499.1418067737961,
+          "socket_median_jobs_s": 503.7340152823984,
+          "throughput_loss_fraction": -0.009200208129797938,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": -0.1361269369016802
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.005012966155606313
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.004016055311273137
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.659232584854333
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.5541989688664342
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 554.2683350912139,
+          "socket_median_jobs_s": 5224.406546599355,
+          "throughput_loss_fraction": -8.425771266077458,
+          "within_initial_15_percent_target": true,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.030486282849113255
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": -3.1522963314112973
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -12.26343000854648
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.6610729178140442
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.8682392914032913
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pair": 5,
+      "order": [
+        "poll",
+        "timeout"
+      ],
+      "version": "timeout",
+      "file": "pair-05-timeout.jsonl",
+      "audit_events": 15240,
+      "gpu_before": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1717 MHz, 810 MHz, 53.41, P5",
+      "gpu_after": "clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, pstate\n1972 MHz, 810 MHz, 53.69, P5",
+      "comparisons": [
+        {
+          "elements": [
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 18852.98265025992,
+          "socket_median_jobs_s": 943.4127984399122,
+          "throughput_loss_fraction": 0.9499594936280862,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.6724034911700224
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.9144513610950018
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": -0.022364745809958952
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": 0.9499594936280862
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.831453062820391
+            }
+          ]
+        },
+        {
+          "elements": [
+            32,
+            65536
+          ],
+          "profiled": false,
+          "direct_median_jobs_s": 27238.580616631072,
+          "socket_median_jobs_s": 4070.593204291187,
+          "throughput_loss_fraction": 0.8505578076338602,
+          "within_initial_15_percent_target": false,
+          "pairs": [
+            {
+              "repeat": 0,
+              "order": "direct_first",
+              "loss": 0.9608215594719149
+            },
+            {
+              "repeat": 1,
+              "order": "direct_first",
+              "loss": 0.8963957251588995
+            },
+            {
+              "repeat": 2,
+              "order": "direct_first",
+              "loss": 0.8505578076338602
+            },
+            {
+              "repeat": 3,
+              "order": "direct_first",
+              "loss": -49.4919770898461
+            },
+            {
+              "repeat": 4,
+              "order": "direct_first",
+              "loss": 0.3882013850003593
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gpu": "name, driver_version, memory.total [MiB]\nNVIDIA GeForce RTX 3050 6GB Laptop GPU, 620.85.02, 6144 MiB",
+  "reference_audit_event_ledger": [
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Allocate",
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 30
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Allocate",
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 15
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Compute",
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 2500
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Compute",
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 1250
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Read",
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 325
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Read",
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 320
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Write",
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 650
+    },
+    {
+      "decision": "allow",
+      "error_category": "None",
+      "message": "service request decision",
+      "operation": "Write",
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 640
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Allocate",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 0,
+      "count": 30
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Allocate",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 1,
+      "count": 15
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Compute",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 0,
+      "count": 2500
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Compute",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 1,
+      "count": 1250
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Read",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 0,
+      "count": 325
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Read",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 1,
+      "count": 320
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Write",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 0,
+      "count": 650
+    },
+    {
+      "decision": "allow",
+      "error_category": null,
+      "message": "GPU request decision",
+      "operation": "Write",
+      "session": null,
+      "tenant": null,
+      "tenant_id": 1,
+      "count": 640
+    },
+    {
+      "decision": null,
+      "error_category": "transport_or_protocol",
+      "message": "session input closed",
+      "operation": null,
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 10
+    },
+    {
+      "decision": null,
+      "error_category": "transport_or_protocol",
+      "message": "session input closed",
+      "operation": null,
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 5
+    },
+    {
+      "decision": null,
+      "error_category": null,
+      "message": "compute completed",
+      "operation": null,
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 2500
+    },
+    {
+      "decision": null,
+      "error_category": null,
+      "message": "compute completed",
+      "operation": null,
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 1250
+    },
+    {
+      "decision": null,
+      "error_category": null,
+      "message": "shutdown cleanup",
+      "operation": null,
+      "session": 1,
+      "tenant": 0,
+      "tenant_id": null,
+      "count": 10
+    },
+    {
+      "decision": null,
+      "error_category": null,
+      "message": "shutdown cleanup",
+      "operation": null,
+      "session": 2,
+      "tenant": 1,
+      "tenant_id": null,
+      "count": 5
+    }
+  ],
+  "ab_comparisons": [
+    {
+      "elements": [
+        65536
+      ],
+      "candidate": "poll",
+      "baseline": "timeout",
+      "candidate_socket_throughput_changes": [
+        -0.02302915028714736,
+        -0.5415219126982297,
+        0.016374278209398074,
+        -0.0809813372801712,
+        0.22301998833198167,
+        -0.46605132332802224
+      ],
+      "median_change": -0.05200524378365928,
+      "min_change": -0.5415219126982297,
+      "max_change": 0.22301998833198167
+    },
+    {
+      "elements": [
+        32,
+        65536
+      ],
+      "candidate": "poll",
+      "baseline": "timeout",
+      "candidate_socket_throughput_changes": [
+        0.848533748195551,
+        -0.2569649656639522,
+        -0.2677997864174241,
+        -0.38532699188135366,
+        -0.03781587011296772,
+        0.28345090860266464
+      ],
+      "median_change": -0.14739041788845997,
+      "min_change": -0.38532699188135366,
+      "max_change": 0.848533748195551
+    }
+  ]
+}

@@ -258,6 +258,7 @@ dependencies = [
  "cog-gateway",
  "cog-mem",
  "cog-nvidia",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",

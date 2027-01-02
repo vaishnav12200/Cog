@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+rustix = { version = "1", features = ["event"], optional = true }
 cog-nvidia = { path = "../cog-nvidia", version = "0.1.0", optional = true }
 cog-core.workspace = true
 cog-backend.workspace = true
@@ -28,3 +29,6 @@ cuda = ["dep:cog-nvidia", "cog-nvidia/cuda"]
 coalesced-frames = []
 # Serialize one audit record before locking/writing stderr. No event batching.
 buffered-audit = []
+
+# Experimental readiness-based absolute deadlines; no busy polling.
+poll-deadlines = ["dep:rustix"]
